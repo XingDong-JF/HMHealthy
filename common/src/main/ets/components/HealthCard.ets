@@ -77,22 +77,24 @@ export struct HealthCard {
         Blank()
 
         // 数值
-        Text(this.healthData.heartRate.bpm.toString())
-          .fontSize(this.currentBreakpoint === BreakpointType.LG ? 32 : 28)
-          .fontWeight(FontWeight.Bold)
-          .fontColor(Color.White)
+        Row(){
+          Text(this.healthData.heartRate.bpm.toString())
+            .fontSize(this.currentBreakpoint === BreakpointType.LG ? 32 : 28)
+            .fontWeight(FontWeight.Bold)
+            .fontColor(Color.White)
 
-        Text('BPM')
-          .fontSize(12)
-          .fontColor('rgba(255, 255, 255, 0.8)')
-          .margin({ top: 2 })
+          Text('BPM')
+            .fontSize(12)
+            .fontColor('rgba(255, 255, 255, 0.8)')
+            .margin({ top: 2,left: 10 })
+        }
 
         // 状态和趋势
         Row() {
           Text(this.healthData.heartRate.status)
             .fontSize(11)
             .fontColor(Color.White)
-            .padding({ left: 8, right: 8, top: 3, bottom: 3 })
+            .padding({ left: 8, right: 8, top: 2, bottom: 2 })
             .backgroundColor('rgba(255, 255, 255, 0.2)')
             .borderRadius(Constants.RADIUS_FULL)
 
@@ -103,7 +105,7 @@ export struct HealthCard {
             .fontColor('rgba(255, 255, 255, 0.7)')
         }
         .width('100%')
-        .margin({ top: 8 })
+        .margin({ top: 4 })
       }
       .width('100%')
       .height('100%')
@@ -136,22 +138,24 @@ export struct HealthCard {
         Blank()
 
         // 数值
-        Text(this.healthData.sleep.hours.toString())
-          .fontSize(this.currentBreakpoint === BreakpointType.LG ? 32 : 28)
-          .fontWeight(FontWeight.Bold)
-          .fontColor(Color.White)
+        Row(){
+          Text(this.healthData.sleep.hours.toString())
+            .fontSize(this.currentBreakpoint === BreakpointType.LG ? 32 : 28)
+            .fontWeight(FontWeight.Bold)
+            .fontColor(Color.White)
 
-        Text('小时')
-          .fontSize(12)
-          .fontColor('rgba(255, 255, 255, 0.8)')
-          .margin({ top: 2 })
+          Text('小时')
+            .fontSize(12)
+            .fontColor('rgba(255, 255, 255, 0.8)')
+            .margin({ top: 2, left: 10 })
+        }
 
         // 状态和趋势
         Row() {
           Text(this.healthData.sleep.quality)
             .fontSize(11)
             .fontColor(Color.White)
-            .padding({ left: 8, right: 8, top: 3, bottom: 3 })
+            .padding({ left: 8, right: 8, top: 2, bottom: 2 })
             .backgroundColor('rgba(255, 255, 255, 0.2)')
             .borderRadius(Constants.RADIUS_FULL)
 
@@ -162,7 +166,7 @@ export struct HealthCard {
             .fontColor('rgba(255, 255, 255, 0.7)')
         }
         .width('100%')
-        .margin({ top: 8 })
+        .margin({ top: 4 })
       }
       .width('100%')
       .height('100%')
@@ -195,7 +199,7 @@ export struct HealthCard {
         Blank()
 
         // 数值区域
-        Column() {
+        Row() {
           Text(this.healthData.steps.current.toLocaleString())
             .fontSize(this.currentBreakpoint === BreakpointType.LG ? 36 : 32)
             .fontWeight(FontWeight.Bold)
@@ -204,9 +208,9 @@ export struct HealthCard {
           Text('步')
             .fontSize(14)
             .fontColor('rgba(255, 255, 255, 0.8)')
-            .margin({ top: 4 })
+            .margin({ top: 4 ,left: 10})
         }
-        .alignItems(HorizontalAlign.Start)
+        .justifyContent(FlexAlign.Start)
 
         Blank()
 
@@ -214,13 +218,13 @@ export struct HealthCard {
         Column() {
           Row() {
             Text(`今日目标 ${this.healthData.steps.target.toLocaleString()}步`)
-              .fontSize(12)
+              .fontSize(10)
               .fontColor('rgba(255, 255, 255, 0.8)')
 
             Blank()
 
             Text(`${Math.round(this.healthData.steps.progress)}%`)
-              .fontSize(12)
+              .fontSize(10)
               .fontWeight(FontWeight.Medium)
               .fontColor(Color.White)
           }

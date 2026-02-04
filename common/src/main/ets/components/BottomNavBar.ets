@@ -28,6 +28,7 @@ export struct BottomNavBar {
         this.NavTabItem(Constants.NAV_PROFILE, '个人中心', '👤')
       }
       .width('100%')
+      .padding({top:4})
       .height(Constants.BOTTOM_NAV_HEIGHT)
       .justifyContent(FlexAlign.SpaceAround)
     }
