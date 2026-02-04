@@ -1,0 +1,10 @@
+{
+  "module": {
+    "name": "social",
+    "type": "har",
+    "deviceTypes": [
+      "default",
+      "tablet"
+    ]
+  }
+}

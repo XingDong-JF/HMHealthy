@@ -1,0 +1,10 @@
+{
+  "module": {
+    "name": "plan",
+    "type": "har",
+    "deviceTypes": [
+      "default",
+      "tablet"
+    ]
+  }
+}

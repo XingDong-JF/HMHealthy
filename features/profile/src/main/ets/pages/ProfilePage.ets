@@ -1,0 +1,640 @@
+/**
+ * 个人中心页面
+ * 完全还原React原型效果
+ */
+import {
+  Constants,
+  BreakpointType,
+  UserData,
+  ActivityRings
+} from '@ohos/common'
+
+@Component
+export struct ProfilePage {
+  @StorageProp('currentBreakpoint') currentBreakpoint: BreakpointType = BreakpointType.SM
+  @State userData: UserData = new UserData()
+
+  private menuItems1: LocalMenuItemData[] = [
+    new LocalMenuItemData('📊', '我的数据', ''),
+    new LocalMenuItemData('🎯', '我的目标', '2个进行中'),
+    new LocalMenuItemData('🏆', '成就勋章', '新获得3枚'),
+    new LocalMenuItemData('📝', '运动记录', '')
+  ]
+
+  private menuItems2: LocalMenuItemData[] = [
+    new LocalMenuItemData('⌚', '设备管理', '已连接2台'),
+    new LocalMenuItemData('🔔', '消息通知', '12条未读'),
+    new LocalMenuItemData('👥', '我的关注', '56人'),
+    new LocalMenuItemData('⭐', '收藏内容', '')
+  ]
+
+  private settingsItems: LocalMenuItemData[] = [
+    new LocalMenuItemData('🎨', '主题外观', ''),
+    new LocalMenuItemData('🔒', '隐私设置', ''),
+    new LocalMenuItemData('❓', '帮助与反馈', ''),
+    new LocalMenuItemData('ℹ️', '关于我们', 'v2.0.1')
+  ]
+
+  private achievements: LocalAchievementData[] = [
+    new LocalAchievementData('🏃', '连续运动7天', '2天前'),
+    new LocalAchievementData('🎯', '完成首个5K', '5天前'),
+    new LocalAchievementData('💪', '力量等级提升', '1周前')
+  ]
+
+  build() {
+    Scroll() {
+      Column() {
+        // 顶部背景
+        Stack({ alignContent: Alignment.TopStart }) {
+          // 背景渐变
+          Column()
+            .width('100%')
+            .height(this.currentBreakpoint === BreakpointType.LG ? 200 : 160)
+            .linearGradient({
+              direction: GradientDirection.RightBottom,
+              colors: [['#14B8A6', 0], ['#10B981', 0.5], ['#06B6D4', 1]]
+            })
+            .borderRadius(this.currentBreakpoint === BreakpointType.LG ? {
+              topLeft: 0,
+              topRight: 0,
+              bottomLeft: 24,
+              bottomRight: 24
+            } : 0)
+            .margin(this.currentBreakpoint === BreakpointType.LG ? { left: 24, right: 24, top: 24 } : 0)
+
+          // 标题和按钮
+          Row() {
+            Text('个人中心')
+              .fontSize(this.currentBreakpoint === BreakpointType.LG ? 24 : 18)
+              .fontWeight(FontWeight.Bold)
+              .fontColor(Color.White)
+
+            Blank()
+
+            Row() {
+              Text('🔔')
+                .fontSize(20)
+                .padding(8)
+
+              Text('⚙️')
+                .fontSize(20)
+                .padding(8)
+                .margin({ left: 8 })
+            }
+          }
+          .width('100%')
+          .padding({
+            left: this.currentBreakpoint === BreakpointType.LG ? 48 : 16,
+            right: this.currentBreakpoint === BreakpointType.LG ? 48 : 16,
+            top: this.currentBreakpoint === BreakpointType.LG ? 48 : 16
+          })
+        }
+        .width('100%')
+
+        // 主内容区
+        if (this.currentBreakpoint === BreakpointType.LG) {
+          Row() {
+            // 左侧主内容
+            Column() {
+              this.UserInfoCard()
+              this.MembershipCard()
+              this.MenuGridSection()
+            }
+            .layoutWeight(2)
+
+            // 右侧边栏
+            Column() {
+              this.ActivitySection()
+              this.AchievementsSection()
+              this.HealthReportCard()
+              this.SettingsSection()
+            }
+            .layoutWeight(1)
+            .margin({ left: 20 })
+          }
+          .width('100%')
+          .padding({ left: 24, right: 24 })
+          .margin({ top: -80 })
+          .alignItems(VerticalAlign.Top)
+        } else {
+          Column() {
+            this.UserInfoCard()
+            this.MembershipCard()
+            this.MenuSection(this.menuItems1)
+            this.MenuSection(this.menuItems2)
+            this.ActivitySection()
+          }
+          .width('100%')
+          .padding({ left: 16, right: 16 })
+          .margin({ top: -60 })
+        }
+
+        // 底部间距
+        Row()
+          .height(this.currentBreakpoint === BreakpointType.LG ? 24 : 80)
+      }
+      .width('100%')
+    }
+    .width('100%')
+    .height('100%')
+    .scrollBar(BarState.Off)
+    .edgeEffect(EdgeEffect.Spring)
+    .backgroundColor('#F9FAFB')
+  }
+
+  @Builder
+  UserInfoCard() {
+    Column() {
+      Row() {
+        // 头像
+        Stack({ alignContent: Alignment.Center }) {
+          Text(this.userData.avatar)
+            .fontSize(this.currentBreakpoint === BreakpointType.LG ? 40 : 36)
+        }
+        .width(this.currentBreakpoint === BreakpointType.LG ? 88 : 76)
+        .height(this.currentBreakpoint === BreakpointType.LG ? 88 : 76)
+        .borderRadius(this.currentBreakpoint === BreakpointType.LG ? 44 : 38)
+        .linearGradient({
+          direction: GradientDirection.RightBottom,
+          colors: [['#FB923C', 0], ['#EC4899', 1]]
+        })
+        .border({
+          width: 4,
+          color: Color.White
+        })
+        .shadow({
+          radius: 12,
+          color: 'rgba(0, 0, 0, 0.1)',
+          offsetY: 4
+        })
+
+        // 用户信息
+        Column() {
+          Row() {
+            Text(this.userData.nickname)
+              .fontSize(this.currentBreakpoint === BreakpointType.LG ? 22 : 20)
+              .fontWeight(FontWeight.Bold)
+              .fontColor('#1F2937')
+
+            Text('VIP')
+              .fontSize(10)
+              .fontColor(Color.White)
+              .padding({ left: 6, right: 6, top: 2, bottom: 2 })
+              .borderRadius(4)
+              .linearGradient({
+                direction: GradientDirection.Right,
+                colors: [['#FBBF24', 0], ['#F97316', 1]]
+              })
+              .margin({ left: 8 })
+          }
+
+          Text(`ID: ${this.userData.id}`)
+            .fontSize(13)
+            .fontColor('#6B7280')
+            .margin({ top: 4 })
+
+          Text(this.userData.bio)
+            .fontSize(12)
+            .fontColor('#9CA3AF')
+            .margin({ top: 4 })
+
+          if (this.currentBreakpoint === BreakpointType.LG) {
+            Row() {
+              Text('编辑资料')
+                .fontSize(13)
+                .fontColor('#14B8A6')
+
+              Text('分享主页')
+                .fontSize(13)
+                .fontColor('#9CA3AF')
+                .margin({ left: 20 })
+            }
+            .margin({ top: 12 })
+          }
+        }
+        .alignItems(HorizontalAlign.Start)
+        .layoutWeight(1)
+        .margin({ left: 16 })
+
+        if (this.currentBreakpoint === BreakpointType.LG) {
+          Button('编辑资料')
+            .fontSize(14)
+            .fontWeight(FontWeight.Medium)
+            .fontColor(Color.White)
+            .backgroundColor('#14B8A6')
+            .borderRadius(Constants.RADIUS_FULL)
+            .padding({ left: 20, right: 20 })
+            .height(40)
+        }
+      }
+      .width('100%')
+
+      // 数据统计
+      Row() {
+        this.StatItem(this.userData.stats.exerciseDays.toString(), '运动天数')
+        this.StatItem(this.userData.stats.totalKilometers.toString(), '公里数')
+        this.StatItem(this.userData.stats.formattedCalories, '消耗卡路里')
+        this.StatItem(this.userData.stats.totalMedals.toString(), '获得勋章')
+      }
+      .width('100%')
+      .justifyContent(FlexAlign.SpaceAround)
+      .margin({ top: 24 })
+      .padding({ top: 20 })
+      .border({
+        width: { top: 1 },
+        color: '#F3F4F6'
+      })
+    }
+    .width('100%')
+    .padding(20)
+    .backgroundColor(Color.White)
+    .borderRadius(Constants.RADIUS_LG)
+    .shadow({
+      radius: 12,
+      color: 'rgba(0, 0, 0, 0.08)',
+      offsetY: 4
+    })
+  }
+
+  @Builder
+  StatItem(value: string, label: string) {
+    Column() {
+      Text(value)
+        .fontSize(this.currentBreakpoint === BreakpointType.LG ? 24 : 20)
+        .fontWeight(FontWeight.Bold)
+        .fontColor('#1F2937')
+
+      Text(label)
+        .fontSize(12)
+        .fontColor('#9CA3AF')
+        .margin({ top: 4 })
+    }
+    .alignItems(HorizontalAlign.Center)
+  }
+
+  @Builder
+  MembershipCard() {
+    Row() {
+      Column() {
+        Row() {
+          Text('健康会员')
+            .fontSize(this.currentBreakpoint === BreakpointType.LG ? 18 : 16)
+            .fontWeight(FontWeight.Bold)
+            .fontColor(Color.White)
+
+          Text('年度VIP')
+            .fontSize(11)
+            .fontColor(Color.White)
+            .padding({ left: 8, right: 8, top: 2, bottom: 2 })
+            .backgroundColor('rgba(255, 255, 255, 0.2)')
+            .borderRadius(Constants.RADIUS_FULL)
+            .margin({ left: 8 })
+        }
+
+        Text(`剩余${this.userData.membership.remainingDays}天 · 专属健康服务`)
+          .fontSize(13)
+          .fontColor('rgba(255, 255, 255, 0.8)')
+          .margin({ top: 6 })
+
+        if (this.currentBreakpoint === BreakpointType.LG) {
+          Row() {
+            ForEach(this.userData.membership.features, (feature: string) => {
+              Text(`✓ ${feature}`)
+                .fontSize(12)
+                .fontColor('rgba(255, 255, 255, 0.8)')
+                .margin({ right: 16 })
+            })
+          }
+          .margin({ top: 12 })
+        }
+      }
+      .alignItems(HorizontalAlign.Start)
+
+      Blank()
+
+      Button('续费')
+        .fontSize(13)
+        .fontWeight(FontWeight.Medium)
+        .fontColor('#F97316')
+        .backgroundColor(Color.White)
+        .borderRadius(Constants.RADIUS_FULL)
+        .padding({ left: 16, right: 16 })
+        .height(36)
+    }
+    .width('100%')
+    .padding(20)
+    .borderRadius(Constants.RADIUS_LG)
+    .linearGradient({
+      direction: GradientDirection.Right,
+      colors: [['#FBBF24', 0], ['#F97316', 0.5], ['#EC4899', 1]]
+    })
+    .margin({ top: 16 })
+  }
+
+  @Builder
+  MenuSection(items: LocalMenuItemData[]) {
+    Column() {
+      ForEach(items, (item: LocalMenuItemData, index: number) => {
+        this.MenuItem(item, index === items.length - 1)
+      })
+    }
+    .width('100%')
+    .backgroundColor(Color.White)
+    .borderRadius(Constants.RADIUS_LG)
+    .margin({ top: 16 })
+    .shadow({
+      radius: 4,
+      color: 'rgba(0, 0, 0, 0.03)',
+      offsetY: 2
+    })
+  }
+
+  @Builder
+  MenuGridSection() {
+    Row() {
+      // 运动菜单组
+      Column() {
+        Text('我的运动')
+          .fontSize(15)
+          .fontWeight(FontWeight.Bold)
+          .fontColor('#1F2937')
+          .padding(16)
+          .width('100%')
+          .border({
+            width: { bottom: 1 },
+            color: '#F9FAFB'
+          })
+
+        ForEach(this.menuItems1, (item: LocalMenuItemData, index: number) => {
+          this.MenuItem(item, index === this.menuItems1.length - 1)
+        })
+      }
+      .layoutWeight(1)
+      .backgroundColor(Color.White)
+      .borderRadius(Constants.RADIUS_LG)
+      .shadow({
+        radius: 4,
+        color: 'rgba(0, 0, 0, 0.03)',
+        offsetY: 2
+      })
+
+      // 设备与社交菜单组
+      Column() {
+        Text('设备与社交')
+          .fontSize(15)
+          .fontWeight(FontWeight.Bold)
+          .fontColor('#1F2937')
+          .padding(16)
+          .width('100%')
+          .border({
+            width: { bottom: 1 },
+            color: '#F9FAFB'
+          })
+
+        ForEach(this.menuItems2, (item: LocalMenuItemData, index: number) => {
+          this.MenuItem(item, index === this.menuItems2.length - 1)
+        })
+      }
+      .layoutWeight(1)
+      .backgroundColor(Color.White)
+      .borderRadius(Constants.RADIUS_LG)
+      .shadow({
+        radius: 4,
+        color: 'rgba(0, 0, 0, 0.03)',
+        offsetY: 2
+      })
+      .margin({ left: 16 })
+    }
+    .width('100%')
+    .margin({ top: 16 })
+    .alignItems(VerticalAlign.Top)
+  }
+
+  @Builder
+  MenuItem(item: LocalMenuItemData, isLast: boolean) {
+    Row() {
+      Text(item.iconText)
+        .fontSize(20)
+
+      Text(item.labelText)
+        .fontSize(15)
+        .fontColor('#374151')
+        .margin({ left: 12 })
+
+      Blank()
+
+      if (item.badgeText !== '') {
+        Text(item.badgeText)
+          .fontSize(12)
+          .fontColor('#9CA3AF')
+          .margin({ right: 8 })
+      }
+
+      Text('>')
+        .fontSize(16)
+        .fontColor('#D1D5DB')
+    }
+    .width('100%')
+    .padding(16)
+    .border({
+      width: { bottom: isLast ? 0 : 1 },
+      color: '#F9FAFB'
+    })
+  }
+
+  @Builder
+  ActivitySection() {
+    Column() {
+      Row() {
+        Text('今日活动')
+          .fontSize(16)
+          .fontWeight(FontWeight.Bold)
+          .fontColor('#1F2937')
+
+        Blank()
+
+        Text('实时更新')
+          .fontSize(12)
+          .fontColor('#9CA3AF')
+      }
+      .width('100%')
+      .margin({ bottom: 16 })
+
+      // 活动环
+      ActivityRings({
+        exerciseProgress: 75,
+        standingProgress: 90,
+        stepsProgress: 60,
+        exerciseCurrent: '45',
+        exerciseTarget: '60分钟',
+        standingCurrent: '9',
+        standingTarget: '10小时',
+        stepsCurrent: '6,000',
+        stepsTarget: '10,000',
+        ringSize: this.currentBreakpoint === BreakpointType.LG ? 140 : 128
+      })
+    }
+    .width('100%')
+    .padding(20)
+    .backgroundColor(Color.White)
+    .borderRadius(Constants.RADIUS_LG)
+    .margin({ top: 16 })
+    .shadow({
+      radius: 4,
+      color: 'rgba(0, 0, 0, 0.03)',
+      offsetY: 2
+    })
+  }
+
+  @Builder
+  AchievementsSection() {
+    Column() {
+      Row() {
+        Text('最近成就')
+          .fontSize(16)
+          .fontWeight(FontWeight.Bold)
+          .fontColor('#1F2937')
+
+        Blank()
+
+        Text('全部')
+          .fontSize(13)
+          .fontColor('#14B8A6')
+      }
+      .width('100%')
+      .margin({ bottom: 16 })
+
+      ForEach(this.achievements, (achievement: LocalAchievementData) => {
+        Row() {
+          Stack({ alignContent: Alignment.Center }) {
+            Text(achievement.iconText)
+              .fontSize(20)
+          }
+          .width(44)
+          .height(44)
+          .borderRadius(22)
+          .linearGradient({
+            direction: GradientDirection.RightBottom,
+            colors: [['#FEF3C7', 0], ['#FDE68A', 1]]
+          })
+
+          Column() {
+            Text(achievement.titleText)
+              .fontSize(14)
+              .fontWeight(FontWeight.Medium)
+              .fontColor('#1F2937')
+
+            Text(achievement.timeText)
+              .fontSize(12)
+              .fontColor('#9CA3AF')
+              .margin({ top: 2 })
+          }
+          .alignItems(HorizontalAlign.Start)
+          .layoutWeight(1)
+          .margin({ left: 12 })
+        }
+        .width('100%')
+        .padding(12)
+        .backgroundColor('#F9FAFB')
+        .borderRadius(Constants.RADIUS_MD)
+        .margin({ bottom: 8 })
+      })
+    }
+    .width('100%')
+    .padding(20)
+    .backgroundColor(Color.White)
+    .borderRadius(Constants.RADIUS_LG)
+    .margin({ top: 16 })
+    .shadow({
+      radius: 4,
+      color: 'rgba(0, 0, 0, 0.03)',
+      offsetY: 2
+    })
+  }
+
+  @Builder
+  HealthReportCard() {
+    Column() {
+      Row() {
+        Text('📋')
+          .fontSize(28)
+
+        Column() {
+          Text('周度健康报告')
+            .fontSize(16)
+            .fontWeight(FontWeight.Bold)
+            .fontColor(Color.White)
+
+          Text('本周运动表现优秀')
+            .fontSize(13)
+            .fontColor('rgba(255, 255, 255, 0.8)')
+            .margin({ top: 4 })
+        }
+        .alignItems(HorizontalAlign.Start)
+        .margin({ left: 12 })
+      }
+      .width('100%')
+
+      Button('查看报告')
+        .width('100%')
+        .height(40)
+        .fontSize(14)
+        .fontColor(Color.White)
+        .backgroundColor('rgba(255, 255, 255, 0.2)')
+        .borderRadius(Constants.RADIUS_MD)
+        .margin({ top: 16 })
+    }
+    .width('100%')
+    .padding(20)
+    .borderRadius(Constants.RADIUS_LG)
+    .linearGradient({
+      direction: GradientDirection.RightBottom,
+      colors: [['#8B5CF6', 0], ['#A855F7', 1]]
+    })
+    .margin({ top: 16 })
+  }
+
+  @Builder
+  SettingsSection() {
+    Column() {
+      ForEach(this.settingsItems, (item: LocalMenuItemData, index: number) => {
+        this.MenuItem(item, index === this.settingsItems.length - 1)
+      })
+    }
+    .width('100%')
+    .backgroundColor(Color.White)
+    .borderRadius(Constants.RADIUS_LG)
+    .margin({ top: 16 })
+    .shadow({
+      radius: 4,
+      color: 'rgba(0, 0, 0, 0.03)',
+      offsetY: 2
+    })
+  }
+}
+
+// 本地菜单项类
+class LocalMenuItemData {
+  iconText: string = ''
+  labelText: string = ''
+  badgeText: string = ''
+
+  constructor(iconText: string, labelText: string, badgeText?: string) {
+    this.iconText = iconText
+    this.labelText = labelText
+    if (badgeText !== undefined) this.badgeText = badgeText
+  }
+}
+
+// 本地成就类
+class LocalAchievementData {
+  iconText: string = ''
+  titleText: string = ''
+  timeText: string = ''
+
+  constructor(iconText: string, titleText: string, timeText: string) {
+    this.iconText = iconText
+    this.titleText = titleText
+    this.timeText = timeText
+  }
+}

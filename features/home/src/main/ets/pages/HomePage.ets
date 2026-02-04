@@ -1,0 +1,576 @@
+/**
+ * 首页
+ * 完全还原React原型效果
+ * 包含：天气模块、健康指数模块、AI助手模块、运动计划模块、社交论坛模块
+ */
+import {
+  Constants,
+  BreakpointType,
+  WeatherData,
+  HealthData,
+  PlanItem,
+  PlanStatus,
+  WeatherCard,
+  HealthCard,
+  AIAssistantCard
+} from '@ohos/common'
+
+@Component
+export struct HomePage {
+  @StorageProp('currentBreakpoint') currentBreakpoint: BreakpointType = BreakpointType.SM
+
+  // 模拟数据
+  @State weatherData: WeatherData = new WeatherData()
+  @State healthData: HealthData = new HealthData()
+  @State todayPlans: PlanItem[] = [
+    new PlanItem('1', '晨跑 5公里', '06:30 - 07:00', '🏃', PlanStatus.COMPLETED),
+    new PlanItem('2', '力量训练', '18:00 - 19:00', '💪', PlanStatus.IN_PROGRESS),
+    new PlanItem('3', '瑜伽放松', '21:00 - 21:30', '🧘', PlanStatus.NOT_STARTED)
+  ]
+
+  build() {
+    Scroll() {
+      Column() {
+        if (this.currentBreakpoint === BreakpointType.LG) {
+          this.TabletLayout()
+        } else {
+          this.PhoneLayout()
+        }
+      }
+      .width('100%')
+      .padding({
+        left: this.currentBreakpoint === BreakpointType.LG ? 24 : 16,
+        right: this.currentBreakpoint === BreakpointType.LG ? 24 : 16,
+        top: this.currentBreakpoint === BreakpointType.LG ? 24 : 16,
+        bottom: this.currentBreakpoint === BreakpointType.LG ? 24 : 80
+      })
+    }
+    .width('100%')
+    .height('100%')
+    .scrollBar(BarState.Off)
+    .edgeEffect(EdgeEffect.Spring)
+    .backgroundColor('#F9FAFB')
+  }
+
+  @Builder
+  PhoneLayout() {
+    Column() {
+      // 天气模块
+      WeatherCard({
+        weatherData: this.weatherData,
+        currentBreakpoint: this.currentBreakpoint
+      })
+
+      // 健康指数模块
+      HealthCard({
+        healthData: this.healthData,
+        currentBreakpoint: this.currentBreakpoint
+      })
+        .margin({ top: 16 })
+
+      // AI助手模块
+      AIAssistantCard({
+        currentBreakpoint: this.currentBreakpoint,
+        suggestion: '根据您的健康数据，建议今天进行30分钟有氧运动'
+      })
+        .margin({ top: 16 })
+
+      // 运动计划模块
+      Column() {
+        this.ExercisePlanSection()
+      }
+      .margin({ top: 16 })
+
+      // 社交论坛模块
+      Column() {
+        this.SocialSection()
+      }
+      .margin({ top: 16 })
+    }
+  }
+
+  @Builder
+  TabletLayout() {
+    Column() {
+      // 顶部欢迎语
+      Row() {
+        Column() {
+          Text('欢迎回来 👋')
+            .fontSize(24)
+            .fontWeight(FontWeight.Bold)
+            .fontColor('#1F2937')
+
+          Text('今天是锻炼的好日子！')
+            .fontSize(14)
+            .fontColor('#6B7280')
+            .margin({ top: 4 })
+        }
+        .alignItems(HorizontalAlign.Start)
+
+        Blank()
+
+        Row() {
+          // 通知按钮
+          Stack({ alignContent: Alignment.Center }) {
+            Text('🔔')
+              .fontSize(20)
+          }
+          .width(44)
+          .height(44)
+          .borderRadius(12)
+          .backgroundColor(Color.White)
+          .shadow({
+            radius: 4,
+            color: 'rgba(0, 0, 0, 0.05)',
+            offsetY: 2
+          })
+
+          // 头像
+          Stack({ alignContent: Alignment.Center }) {
+            Text('🧑‍💻')
+              .fontSize(24)
+          }
+          .width(44)
+          .height(44)
+          .borderRadius(22)
+          .linearGradient({
+            direction: GradientDirection.RightBottom,
+            colors: [['#FB923C', 0], ['#EC4899', 1]]
+          })
+          .margin({ left: 12 })
+        }
+      }
+      .width('100%')
+      .margin({ bottom: 24 })
+
+      // 双栏布局
+      Row() {
+        // 左侧主内容区 (2/3)
+        Column() {
+          WeatherCard({
+            weatherData: this.weatherData,
+            currentBreakpoint: this.currentBreakpoint
+          })
+
+          HealthCard({
+            healthData: this.healthData,
+            currentBreakpoint: this.currentBreakpoint
+          })
+            .margin({ top: 20 })
+
+          this.ExercisePlanSection()
+        }
+        .layoutWeight(2)
+
+        // 右侧边栏 (1/3)
+        Column() {
+          AIAssistantCard({
+            currentBreakpoint: this.currentBreakpoint,
+            suggestion: '根据您的健康数据，建议今天进行30分钟有氧运动'
+          })
+
+          Column() {
+            this.QuickActionsSection()
+          }
+          .margin({ top: 20 })
+
+          Column() {
+            this.SocialSection()
+          }
+          .margin({ top: 20 })
+        }
+        .layoutWeight(1)
+        .margin({ left: 20 })
+      }
+      .width('100%')
+      .alignItems(VerticalAlign.Top)
+    }
+  }
+
+  @Builder
+  ExercisePlanSection() {
+    Column() {
+      // 标题
+      Row() {
+        Text('今日运动计划')
+          .fontSize(this.currentBreakpoint === BreakpointType.LG ? 20 : 18)
+          .fontWeight(FontWeight.Bold)
+          .fontColor('#1F2937')
+
+        Blank()
+
+        Text('查看全部 >')
+          .fontSize(14)
+          .fontColor('#14B8A6')
+      }
+      .width('100%')
+      .margin({ bottom: 16 })
+
+      // 计划列表
+      if (this.currentBreakpoint === BreakpointType.LG) {
+        // 平板端：三列网格
+        Row() {
+          ForEach(this.todayPlans, (item: PlanItem) => {
+            this.PlanItemCardTablet(item)
+          })
+        }
+        .width('100%')
+        .justifyContent(FlexAlign.SpaceBetween)
+      } else {
+        // 手机端：垂直列表
+        Column() {
+          ForEach(this.todayPlans, (item: PlanItem) => {
+            this.PlanItemCardPhone(item)
+          })
+        }
+      }
+
+      // 进度条
+      Column() {
+        Row() {
+          Text('今日完成进度')
+            .fontSize(13)
+            .fontColor('#6B7280')
+
+          Blank()
+
+          Text('33%')
+            .fontSize(13)
+            .fontWeight(FontWeight.Medium)
+            .fontColor('#14B8A6')
+        }
+        .width('100%')
+
+        Stack({ alignContent: Alignment.Start }) {
+          Row()
+            .width('100%')
+            .height(8)
+            .borderRadius(4)
+            .backgroundColor('#F3F4F6')
+
+          Row()
+            .width('33%')
+            .height(8)
+            .borderRadius(4)
+            .linearGradient({
+              direction: GradientDirection.Right,
+              colors: [['#14B8A6', 0], ['#10B981', 1]]
+            })
+        }
+        .width('100%')
+        .margin({ top: 8 })
+      }
+      .margin({ top: 16 })
+      .padding({ top: 12 })
+      .border({
+        width: { top: 1 },
+        color: '#F3F4F6'
+      })
+    }
+    .width('100%')
+    .margin({ top: 20 })
+    .padding(this.currentBreakpoint === BreakpointType.LG ? 24 : 16)
+    .backgroundColor(Color.White)
+    .borderRadius(Constants.RADIUS_LG)
+    .shadow({
+      radius: 8,
+      color: 'rgba(0, 0, 0, 0.05)',
+      offsetY: 2
+    })
+  }
+
+  @Builder
+  PlanItemCardPhone(item: PlanItem) {
+    Row() {
+      Stack({ alignContent: Alignment.Center }) {
+        Text(item.icon)
+          .fontSize(20)
+      }
+      .width(48)
+      .height(48)
+      .borderRadius(12)
+      .backgroundColor(item.status === PlanStatus.COMPLETED ? '#14B8A6' :
+        item.status === PlanStatus.IN_PROGRESS ? '#F59E0B' : '#3B82F6')
+
+      Column() {
+        Text(item.title)
+          .fontSize(15)
+          .fontWeight(FontWeight.Medium)
+          .fontColor('#1F2937')
+
+        Text(item.time)
+          .fontSize(13)
+          .fontColor('#6B7280')
+          .margin({ top: 4 })
+      }
+      .alignItems(HorizontalAlign.Start)
+      .layoutWeight(1)
+      .margin({ left: 12 })
+
+      Text(item.statusText)
+        .fontSize(11)
+        .fontColor(Color.White)
+        .padding({ left: 12, right: 12, top: 4, bottom: 4 })
+        .backgroundColor(item.statusColor)
+        .borderRadius(Constants.RADIUS_FULL)
+    }
+    .width('100%')
+    .padding(12)
+    .borderRadius(Constants.RADIUS_LG)
+    .linearGradient({
+      direction: GradientDirection.Right,
+      colors: item.status === PlanStatus.COMPLETED ? [['#D1FAE5', 0], ['#A7F3D0', 1]] :
+        item.status === PlanStatus.IN_PROGRESS ? [['#FEF3C7', 0], ['#FDE68A', 1]] :
+          [['#EFF6FF', 0], ['#DBEAFE', 1]]
+    })
+    .margin({ bottom: 12 })
+  }
+
+  @Builder
+  PlanItemCardTablet(item: PlanItem) {
+    Column() {
+      Stack({ alignContent: Alignment.Center }) {
+        Text(item.icon)
+          .fontSize(24)
+      }
+      .width(56)
+      .height(56)
+      .borderRadius(16)
+      .backgroundColor(item.status === PlanStatus.COMPLETED ? '#14B8A6' :
+        item.status === PlanStatus.IN_PROGRESS ? '#F59E0B' : '#3B82F6')
+
+      Text(item.title)
+        .fontSize(14)
+        .fontWeight(FontWeight.Medium)
+        .fontColor('#1F2937')
+        .margin({ top: 12 })
+        .textAlign(TextAlign.Center)
+
+      Text(item.time)
+        .fontSize(12)
+        .fontColor('#6B7280')
+        .margin({ top: 4 })
+
+      Text(item.statusText)
+        .fontSize(11)
+        .fontColor(item.statusColor)
+        .padding({ left: 12, right: 12, top: 4, bottom: 4 })
+        .backgroundColor(item.status === PlanStatus.COMPLETED ? '#D1FAE5' :
+          item.status === PlanStatus.IN_PROGRESS ? '#FEF3C7' : '#F3F4F6')
+        .borderRadius(Constants.RADIUS_FULL)
+        .margin({ top: 12 })
+    }
+    .width('31%')
+    .padding(16)
+    .borderRadius(Constants.RADIUS_LG)
+    .linearGradient({
+      direction: GradientDirection.RightBottom,
+      colors: item.status === PlanStatus.COMPLETED ? [['#D1FAE5', 0], ['#A7F3D0', 1]] :
+        item.status === PlanStatus.IN_PROGRESS ? [['#FEF3C7', 0], ['#FDE68A', 1]] :
+          [['#EFF6FF', 0], ['#DBEAFE', 1]]
+    })
+  }
+
+  @Builder
+  QuickActionsSection() {
+    Column() {
+      Text('快速开始')
+        .fontSize(18)
+        .fontWeight(FontWeight.Bold)
+        .fontColor('#1F2937')
+        .margin({ bottom: 16 })
+
+      Grid() {
+        GridItem() {
+          this.QuickActionItem('🏃', '开始跑步', '#FFF7ED', '#EA580C')
+        }
+        GridItem() {
+          this.QuickActionItem('🚴', '骑行记录', '#EFF6FF', '#2563EB')
+        }
+        GridItem() {
+          this.QuickActionItem('🏊', '游泳打卡', '#ECFEFF', '#0891B2')
+        }
+        GridItem() {
+          this.QuickActionItem('🧘', '冥想放松', '#FAF5FF', '#9333EA')
+        }
+      }
+      .columnsTemplate('1fr 1fr')
+      .rowsGap(12)
+      .columnsGap(12)
+      .width('100%')
+      .height(180)
+    }
+    .width('100%')
+    .padding(20)
+    .backgroundColor(Color.White)
+    .borderRadius(Constants.RADIUS_LG)
+    .shadow({
+      radius: 8,
+      color: 'rgba(0, 0, 0, 0.05)',
+      offsetY: 2
+    })
+  }
+
+  @Builder
+  QuickActionItem(iconText: string, labelText: string, bgColorVal: string, textColorVal: string) {
+    Column() {
+      Text(iconText)
+        .fontSize(28)
+
+      Text(labelText)
+        .fontSize(13)
+        .fontWeight(FontWeight.Medium)
+        .fontColor(textColorVal)
+        .margin({ top: 8 })
+    }
+    .width('100%')
+    .height('100%')
+    .justifyContent(FlexAlign.Center)
+    .backgroundColor(bgColorVal)
+    .borderRadius(Constants.RADIUS_MD)
+  }
+
+  @Builder
+  SocialSection() {
+    Column() {
+      Row() {
+        Text('社交动态')
+          .fontSize(this.currentBreakpoint === BreakpointType.LG ? 18 : 16)
+          .fontWeight(FontWeight.Bold)
+          .fontColor('#1F2937')
+
+        Blank()
+
+        Text('更多 >')
+          .fontSize(14)
+          .fontColor('#14B8A6')
+      }
+      .width('100%')
+      .margin({ bottom: 16 })
+
+      // 帖子列表
+      Column() {
+        this.SocialPostItem(
+          '🧑‍💼',
+          '运动达人小王',
+          '10分钟前',
+          '今天完成了人生第一个半马！感谢一直以来的坚持和训练 💪',
+          128,
+          32,
+          true
+        )
+
+        this.SocialPostItem(
+          '👩‍🦰',
+          '瑜伽爱好者',
+          '30分钟前',
+          '分享一组晨间瑜伽动作，帮助大家开启活力满满的一天～',
+          86,
+          15,
+          false
+        )
+      }
+    }
+    .width('100%')
+    .padding(this.currentBreakpoint === BreakpointType.LG ? 20 : 16)
+    .backgroundColor(Color.White)
+    .borderRadius(Constants.RADIUS_LG)
+    .shadow({
+      radius: 8,
+      color: 'rgba(0, 0, 0, 0.05)',
+      offsetY: 2
+    })
+  }
+
+  @Builder
+  SocialPostItem(
+    avatar: string,
+    name: string,
+    time: string,
+    content: string,
+    likes: number,
+    comments: number,
+    showImage: boolean
+  ) {
+    Column() {
+      Row() {
+        Stack({ alignContent: Alignment.Center }) {
+          Text(avatar)
+            .fontSize(20)
+        }
+        .width(40)
+        .height(40)
+        .borderRadius(20)
+        .backgroundColor('#F3F4F6')
+
+        Column() {
+          Text(name)
+            .fontSize(14)
+            .fontWeight(FontWeight.Medium)
+            .fontColor('#1F2937')
+
+          Text(time)
+            .fontSize(12)
+            .fontColor('#9CA3AF')
+            .margin({ top: 2 })
+        }
+        .alignItems(HorizontalAlign.Start)
+        .margin({ left: 12 })
+      }
+      .width('100%')
+
+      Text(content)
+        .fontSize(14)
+        .fontColor('#4B5563')
+        .lineHeight(22)
+        .margin({ top: 8 })
+        .maxLines(2)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+
+      // 图片（仅手机端首条显示）
+      if (showImage && !(this.currentBreakpoint === BreakpointType.LG)) {
+        Stack({ alignContent: Alignment.Center }) {
+          Text('🏃‍♂️')
+            .fontSize(48)
+        }
+        .width('100%')
+        .height(120)
+        .borderRadius(Constants.RADIUS_MD)
+        .linearGradient({
+          direction: GradientDirection.Right,
+          colors: [['#D1FAE5', 0], ['#A7F3D0', 1]]
+        })
+        .margin({ top: 8 })
+      }
+
+      Row() {
+        Row() {
+          Text('❤️')
+            .fontSize(14)
+          Text(likes.toString())
+            .fontSize(12)
+            .fontColor('#9CA3AF')
+            .margin({ left: 4 })
+        }
+
+        Row() {
+          Text('💬')
+            .fontSize(14)
+          Text(comments.toString())
+            .fontSize(12)
+            .fontColor('#9CA3AF')
+            .margin({ left: 4 })
+        }
+        .margin({ left: 24 })
+      }
+      .margin({ top: 12 })
+    }
+    .width('100%')
+    .padding({ bottom: 16 })
+    .border({
+      width: { bottom: 1 },
+      color: '#F9FAFB'
+    })
+    .margin({ bottom: 16 })
+  }
+}
