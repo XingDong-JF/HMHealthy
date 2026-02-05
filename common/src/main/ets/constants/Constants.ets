@@ -68,6 +68,13 @@ export class Constants {
 
   // 启动页时长
   static readonly SPLASH_DURATION: number = 2000
+
+  // API 配置
+  static readonly API_CAIYUN_BASE_URL: string = 'https://api.caiyunapp.com/'
+  static readonly API_CAIYUN_TOKEN: string = 'Q9emjVNcz28xYX2C'
+
+  static readonly API_GAODE_BASE_URL: string = 'https://restapi.amap.com/'
+  static readonly API_GAODE_KEY: string = '5ecd80661913da37029b30ce71f5fc97'
 }
 
 /**

@@ -18,7 +18,7 @@ export enum WeatherCondition {
 /**
  * 空气质量等级
  */
-export enum AirQuality {
+export enum AirQualityEnum {
   EXCELLENT = '优',
   GOOD = '良',
   MODERATE = '中',
@@ -38,45 +38,32 @@ export class WeatherData {
   humidity: number = 65
   windSpeed: number = 3.2
   uvIndex: string = '中等'
-  airQuality: AirQuality = AirQuality.EXCELLENT
-  isSuitableForExercise: boolean = true
+  // 改为 string 类型以兼容 API 返回的原始字符串，或者在 API 层转换
+  airQuality: string = '优' 
+  // 改为 public 属性，移除 get/set 以允许直接赋值
+  exerciseAdvice: string = '适宜户外运动'
+  // 改为 public 属性，移除 get/set 以允许直接赋值
+  temperatureDisplay: string = '26°C'
 
   // 未来几小时预报
   hourlyForecast: HourlyWeather[] = []
 
   constructor() {}
 
-  get conditionIcon(): Resource {
+  // 移除 computed property，改为方法或直接在 API 调用处赋值
+  getConditionIcon(): Resource {
     switch (this.condition) {
       case WeatherCondition.SUNNY:
-        return $r('app.media.ic_sunny')
+        return $r('app.media.ic_clear_day')
       case WeatherCondition.CLOUDY:
         return $r('app.media.ic_cloudy')
       case WeatherCondition.RAINY:
-        return $r('app.media.ic_rainy')
+        return $r('app.media.ic_moderate_rain')
       case WeatherCondition.SNOWY:
-        return $r('app.media.ic_snowy')
+        return $r('app.media.ic_moderate_snow')
       default:
-        return $r('app.media.ic_sunny')
+        return $r('app.media.ic_clear_day')
     }
-  }
-
-  get exerciseAdvice(): string {
-    if (this.isSuitableForExercise) {
-      return '适宜户外运动'
-    }
-    switch (this.condition) {
-      case WeatherCondition.RAINY:
-        return '建议室内运动'
-      case WeatherCondition.STORMY:
-        return '不建议外出运动'
-      default:
-        return '注意运动安全'
-    }
-  }
-
-  get temperatureDisplay(): string {
-    return `${this.temperature}°C`
   }
 }
 

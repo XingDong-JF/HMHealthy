@@ -14,7 +14,7 @@ export { HealthData, HeartRateData, SleepData, StepData } from './src/main/ets/m
 export { PlanData, PlanItem, PlanStatus, HistoryPlan, TodayGoalData } from './src/main/ets/model/PlanData'
 export { UserData, UserStats, Achievement, MembershipInfo, MenuItemModel } from './src/main/ets/model/UserData'
 export { PostData, Comment, TrendingTopicModel, RecommendUserModel, HotSearchModel } from './src/main/ets/model/SocialData'
-export { WeatherData, WeatherCondition, AirQuality } from './src/main/ets/model/WeatherData'
+export { WeatherData, WeatherCondition, AirQualityEnum } from './src/main/ets/model/WeatherData'
 
 // 组件导出
 export { BottomNavBar } from './src/main/ets/components/BottomNavBar';

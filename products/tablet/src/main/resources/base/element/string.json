@@ -6,11 +6,15 @@
     },
     {
       "name": "TabletAbility_desc",
-      "value": "description"
+      "value": "Ability description"
     },
     {
       "name": "TabletAbility_label",
-      "value": "label"
+      "value": "HMHealthy"
+    },
+    {
+      "name": "location_permission_reason",
+      "value": "Needs location permission to show local weather."
     }
   ]
 }

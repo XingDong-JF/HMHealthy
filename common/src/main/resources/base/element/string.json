@@ -1,8 +1,12 @@
 {
   "string": [
     {
-      "name": "page_show",
-      "value": "page from package"
+      "name": "module_desc",
+      "value": "Common module"
+    },
+    {
+      "name": "location_permission_reason",
+      "value": "Needs location permission to show local weather."
     }
   ]
 }
