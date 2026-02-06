@@ -14,9 +14,22 @@ export class SocialRepository {
     const predicates = new relationalStore.RdbPredicates(SocialRepository.TABLE_POSTS);
     const resultSet = await store.query(predicates);
     const count = resultSet.rowCount;
+    
+    let needInit = count === 0;
+
+    // Check for legacy data (emoji images) if not empty
+    if (!needInit && resultSet.goToFirstRow()) {
+      const imagesStr = resultSet.getString(resultSet.getColumnIndex('images'));
+      if (imagesStr && (imagesStr.includes('🏋️‍♂️') || imagesStr.includes('🏃‍♀️'))) {
+        console.info('Detected legacy mock data with emoji images, re-initializing...');
+        await store.delete(new relationalStore.RdbPredicates(SocialRepository.TABLE_POSTS));
+        await store.delete(new relationalStore.RdbPredicates(SocialRepository.TABLE_COMMENTS));
+        needInit = true;
+      }
+    }
     resultSet.close();
 
-    if (count === 0) {
+    if (needInit) {
       console.info('Initializing mock data for posts...');
       const mockPosts = SocialRepository.getMockPosts();
       for (const post of mockPosts) {
@@ -26,12 +39,6 @@ export class SocialRepository {
         for (const comment of mockComments) {
           await SocialRepository.addComment(post.id, comment);
         }
-        // 由于 addComment 会自增 post.comments，我们需要重置为 mock 值或者在 addComment 中判断
-        // 为简单起见，这里不需要额外操作，因为 addComment 会更新 post
-        // 但是注意：mockPosts 中的 comments 数量是写死的，而 addComment 会累加。
-        // 如果 initData 是第一次运行，post.comments 会被 addComment 增加。
-        // 所以我们生成的 mock post 初始 comments 应该设为 0，或者 addComment 逻辑调整。
-        // 调整策略：MockPost 的 comments 设为 0，然后通过 addComment 加上去。
       }
     }
   }
@@ -198,19 +205,19 @@ export class SocialRepository {
      return [
       PostData.create('1700000000005', '👨‍🦱', '健身教练老李', true, '5分钟前',
         '分享一个很多人都做错的深蹲动作要点：\n\n1. 脚尖微微外展30度\n2. 膝盖跟随脚尖方向\n3. 下蹲时臀部先往后坐\n4. 保持核心收紧\n\n记住这四点，深蹲效果翻倍！💪',
-        ['🏋️‍♂️'], 2341, 0, 423, false, []),
+        ['https://images.unsplash.com/photo-1534438327276-14e5300c3a48?q=80&w=400'], 2341, 0, 423, false, []),
       PostData.create('1700000000004', '👩', '跑步爱好者小美', false, '15分钟前',
         '今天完成了人生第一个半程马拉松！21.0975公里，用时2小时05分钟。\n\n感谢这半年来的坚持，从5公里都跑不下来，到现在能完成半马。运动真的能改变一个人！#半马打卡 #跑步日记',
-        ['🏃‍♀️', '🎖️', '🌅'], 5672, 0, 156, true, ['半马打卡', '跑步日记']),
+        ['https://images.unsplash.com/photo-1476480862126-209bfaa8edc8?q=80&w=400'], 5672, 0, 156, true, ['半马打卡', '跑步日记']),
       PostData.create('1700000000003', '🧔', '营养师王博士', true, '1小时前',
         '运动后的黄金30分钟补充指南：\n\n✅ 优质蛋白质 20-30g\n✅ 碳水化合物 40-60g\n✅ 水分补充 500ml以上\n\n推荐组合：香蕉+蛋白粉+牛奶，简单又有效！',
         [], 1823, 0, 234, false, []),
       PostData.create('1700000000002', '👱‍♀️', '瑜伽导师Anna', true, '2小时前',
         '早安～分享今天的晨间瑜伽序列：\n\n1. 猫牛式 x10\n2. 下犬式 30秒\n3. 战士一式 每边30秒\n4. 三角式 每边30秒\n5. 婴儿式 1分钟\n\n每天10分钟，唤醒身体活力✨',
-        ['🧘‍♀️', '🌸'], 3421, 0, 567, false, []),
+        ['https://images.unsplash.com/photo-1518241353330-0f7941c2d9b5?q=80&w=400'], 3421, 0, 567, false, []),
       PostData.create('1700000000001', '🧑‍💻', '程序员健身日记', false, '3小时前',
         '作为一个996的程序员，分享我的碎片化健身方案：\n\n⏰ 早起15分钟做拉伸\n⏰ 午休时间快走20分钟\n⏰ 晚上睡前10分钟核心训练\n\n坚持3个月，体重降了8斤，精神状态好了很多！',
-        ['💻', '🏃'], 8934, 0, 1234, true, [])
+        ['https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?q=80&w=400', 'https://images.unsplash.com/photo-1517836357463-d25dfeac3438?q=80&w=400'], 8934, 0, 1234, true, [])
     ];
   }
 
