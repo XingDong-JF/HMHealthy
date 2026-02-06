@@ -34,12 +34,14 @@ export class PostData {
   verified: boolean = false
   time: string = ''
   content: string = ''
+  topics: string[] = []
   images: string[] = []
   likes: number = 0
   comments: number = 0
   shares: number = 0
   isLiked: boolean = false
   isBookmarked: boolean = false
+  commentList: Comment[] = []
 
   constructor() {}
 
@@ -54,7 +56,8 @@ export class PostData {
     likes: number,
     comments: number,
     shares: number,
-    isLiked: boolean
+    isLiked: boolean,
+    topics: string[] = []
   ): PostData {
     const post = new PostData()
     post.id = id
@@ -68,6 +71,7 @@ export class PostData {
     post.comments = comments
     post.shares = shares
     post.isLiked = isLiked
+    post.topics = topics
     return post
   }
 
@@ -100,6 +104,17 @@ export class PostData {
 
   toggleBookmark(): void {
     this.isBookmarked = !this.isBookmarked
+  }
+
+  addComment(content: string, userName: string, userAvatar: string): void {
+    const comment = new Comment(
+      Date.now().toString(),
+      userName,
+      userAvatar,
+      content
+    )
+    this.commentList.unshift(comment)
+    this.comments++
   }
 }
 

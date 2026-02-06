@@ -36,7 +36,7 @@ struct Index {
         // 页面内容
         Stack({ alignContent: Alignment.TopStart }) {
           if (this.currentTab === Constants.NAV_HOME) {
-            HomePage()
+            HomePage({ currentTab: $currentTab })
           } else if (this.currentTab === Constants.NAV_PLAN) {
             PlanPage()
           } else if (this.currentTab === Constants.NAV_SOCIAL) {

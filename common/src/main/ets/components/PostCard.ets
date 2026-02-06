@@ -5,11 +5,18 @@
 import { Constants } from '../constants/Constants'
 import { PostData } from '../model/SocialData'
 import { BreakpointType } from '../utils/BreakpointSystem'
+import { promptAction } from '@kit.ArkUI'
+import { pasteboard } from '@kit.BasicServicesKit'
+import { SocialRepository } from '../db/SocialRepository'
+import { DistributedFileUtil } from '../utils/DistributedFileUtil'
 
 @Component
 export struct PostCard {
   @ObjectLink post: PostData
   @Prop currentBreakpoint: BreakpointType = BreakpointType.SM
+  onMoreClick: () => void = () => {}
+  onContentClick: () => void = () => {}
+  onCommentClick: () => void = () => {}
 
   build() {
     Column() {
@@ -65,6 +72,9 @@ export struct PostCard {
           .fontSize(12)
           .fontColor('#9CA3AF')
           .padding(8)
+          .onClick(() => {
+            this.onMoreClick()
+          })
       }
       .width('100%')
 
@@ -75,28 +85,80 @@ export struct PostCard {
         .lineHeight(22)
         .margin({ top: 12 })
         .width('100%')
+        .onClick(() => {
+          this.onContentClick()
+        })
 
       // 图片网格
       if (this.post.images.length > 0) {
-        this.ImagesGrid()
+        Column() {
+          this.ImagesGrid()
+        }
+        .onClick(() => {
+          this.onContentClick()
+        })
       }
 
       // 互动按钮行
       Row() {
         // 点赞
-        this.ActionButton('❤️', '🤍', this.post.formattedLikes, this.post.isLiked, '#EF4444', () => {
-          this.post.toggleLike()
+        PostActionButton({
+          activeIcon: '❤️',
+          inactiveIcon: '🤍',
+          count: this.post.formattedLikes,
+          isActive: this.post.isLiked,
+          activeColor: '#EF4444',
+          onTap: () => {
+            this.post.toggleLike()
+            SocialRepository.updatePost(this.post)
+          }
         })
 
         // 评论
-        this.ActionButton('💬', '💬', this.post.formattedComments, false, '#14B8A6', () => {})
+        PostActionButton({
+          activeIcon: '💬',
+          inactiveIcon: '💬',
+          count: this.post.formattedComments,
+          isActive: false,
+          activeColor: '#14B8A6',
+          onTap: () => {
+            this.onCommentClick()
+          }
+        })
 
         // 分享
-        this.ActionButton('🔗', '🔗', this.post.formattedShares, false, '#14B8A6', () => {})
+        PostActionButton({
+          activeIcon: '🔗',
+          inactiveIcon: '🔗',
+          count: this.post.formattedShares,
+          isActive: false,
+          activeColor: '#14B8A6',
+          onTap: () => {
+            const pasteboardData = pasteboard.createData(pasteboard.MIMETYPE_TEXT_PLAIN, 'https://hmhealthy.com/post/' + this.post.id);
+            pasteboard.getSystemPasteboard().setData(pasteboardData).then(() => {
+              promptAction.showToast({ message: '已复制分享链接' });
+              this.post.shares++; // Increment share count locally
+              SocialRepository.updatePost(this.post)
+            });
+          }
+        })
 
         // 收藏
-        this.ActionButton('🔖', '📑', '', this.post.isBookmarked, '#F59E0B', () => {
-          this.post.toggleBookmark()
+        PostActionButton({
+          activeIcon: '🔖',
+          inactiveIcon: '📑',
+          count: '',
+          isActive: this.post.isBookmarked,
+          activeColor: '#F59E0B',
+          onTap: () => {
+            this.post.toggleBookmark()
+            SocialRepository.updatePost(this.post)
+            if (this.post.isBookmarked) {
+              promptAction.showToast({ message: '已收藏' })
+            } else {
+              promptAction.showToast({ message: '已取消收藏' })
+            }
+          }
         })
       }
       .width('100%')
@@ -122,8 +184,11 @@ export struct PostCard {
     if (this.post.images.length === 1) {
       // 单张图片
       Stack({ alignContent: Alignment.Center }) {
-        Text(this.post.images[0])
-          .fontSize(48)
+        Image(DistributedFileUtil.resolveImagePath(this.post.images[0]))
+          .width('100%')
+          .height('100%')
+          .objectFit(ImageFit.Cover)
+          .borderRadius(Constants.RADIUS_MD)
       }
       .width('100%')
       .height(180)
@@ -135,8 +200,11 @@ export struct PostCard {
       Row() {
         ForEach(this.post.images, (img: string, index: number) => {
           Stack({ alignContent: Alignment.Center }) {
-            Text(img)
-              .fontSize(36)
+            Image(DistributedFileUtil.resolveImagePath(img))
+              .width('100%')
+              .height('100%')
+              .objectFit(ImageFit.Cover)
+              .borderRadius(Constants.RADIUS_MD)
           }
           .layoutWeight(1)
           .height(140)
@@ -152,8 +220,11 @@ export struct PostCard {
       Flex({ wrap: FlexWrap.Wrap }) {
         ForEach(this.post.images.slice(0, Math.min(this.post.images.length, 9)), (img: string, index: number) => {
           Stack({ alignContent: Alignment.Center }) {
-            Text(img)
-              .fontSize(28)
+            Image(DistributedFileUtil.resolveImagePath(img))
+              .width('100%')
+              .height('100%')
+              .objectFit(ImageFit.Cover)
+              .borderRadius(Constants.RADIUS_SM)
 
             // 显示更多图片数量
             if (index === 8 && this.post.images.length > 9) {
@@ -182,28 +253,44 @@ export struct PostCard {
       .margin({ top: 12 })
     }
   }
+}
 
-  @Builder
-  ActionButton(
-    activeIcon: string,
-    inactiveIcon: string,
-    count: string,
-    isActive: boolean,
-    activeColor: string,
-    onTap: () => void
-  ) {
+@Component
+struct PostActionButton {
+  @Prop activeIcon: string
+  @Prop inactiveIcon: string
+  @Prop count: string
+  @Prop isActive: boolean
+  @Prop activeColor: string
+  onTap: () => void = () => {}
+
+  @State scaleValue: number = 1
+
+  build() {
     Row() {
-      Text(isActive ? activeIcon : inactiveIcon)
+      Text(this.isActive ? this.activeIcon : this.inactiveIcon)
         .fontSize(18)
-
-      if (count !== '') {
-        Text(count)
+      if (this.count !== '') {
+        Text(this.count)
           .fontSize(13)
-          .fontColor(isActive ? activeColor : '#6B7280')
+          .fontColor(this.isActive ? this.activeColor : '#6B7280')
           .margin({ left: 4 })
       }
     }
     .padding({ left: 8, right: 8, top: 8, bottom: 8 })
-    .onClick(() => onTap())
+    .scale({ x: this.scaleValue, y: this.scaleValue })
+    .onClick(() => {
+      // 动画效果
+      animateTo({ curve: Curve.Friction, duration: 200 }, () => {
+        this.scaleValue = 1.2
+      })
+      setTimeout(() => {
+        animateTo({ curve: Curve.Friction, duration: 200 }, () => {
+          this.scaleValue = 1
+        })
+      }, 200)
+      
+      this.onTap()
+    })
   }
 }

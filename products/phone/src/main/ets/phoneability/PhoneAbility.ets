@@ -4,7 +4,7 @@
 import { AbilityConstant, UIAbility, Want } from '@kit.AbilityKit'
 import { hilog } from '@kit.PerformanceAnalysisKit'
 import { window } from '@kit.ArkUI'
-import { BreakpointSystem, BreakpointType } from '@ohos/common'
+import { BreakpointSystem, BreakpointType, RdbManager, SocialRepository } from '@ohos/common'
 
 const TAG = 'PhoneAbility'
 const DOMAIN = 0x0000
@@ -14,6 +14,22 @@ export default class PhoneAbility extends UIAbility {
 
   onCreate(want: Want, launchParam: AbilityConstant.LaunchParam): void {
     hilog.info(DOMAIN, TAG, '%{public}s', 'Ability onCreate')
+    
+    // 初始化数据库和数据
+    this.initData()
+  }
+
+  async initData() {
+    try {
+      await RdbManager.getInstance().init(this.context)
+      await SocialRepository.initData()
+      // 预加载数据，缓存到内存中（如果Repository有缓存机制）或者仅仅是确保DB ready
+      // 由于 SocialPage.aboutToAppear 也会调用 getPosts，这里主要是为了预热 DB 连接
+      await SocialRepository.getPosts() 
+      hilog.info(DOMAIN, TAG, 'Data initialized successfully')
+    } catch (err) {
+      hilog.error(DOMAIN, TAG, 'Failed to initialize data: %{public}s', JSON.stringify(err) ?? '')
+    }
   }
 
   onDestroy(): void {

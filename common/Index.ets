@@ -24,4 +24,20 @@ export { HealthCard } from './src/main/ets/components/HealthCard';
 export { AIAssistantCard } from './src/main/ets/components/AIAssistantCard';
 export { PlanCard, RecommendPlanCard } from './src/main/ets/components/PlanCard';
 export { PostCard } from './src/main/ets/components/PostCard';
+export { ReportDialog } from './src/main/ets/components/ReportDialog';
+export { PostDetailDialog } from './src/main/ets/components/PostDetailDialog';
+export { PostPublishDialog } from './src/main/ets/components/PostPublishDialog';
+export { HotTopicDialog } from './src/main/ets/components/HotTopicDialog';
 export { ActivityRings } from './src/main/ets/components/ActivityRings';
+
+// 工具类导出
+export { PermissionUtil } from './src/main/ets/utils/PermissionUtil';
+export { LocationUtil } from './src/main/ets/utils/LocationUtil';
+export { DistributedObjectUtil } from './src/main/ets/utils/DistributedObjectUtil';
+export { DistributedFileUtil } from './src/main/ets/utils/DistributedFileUtil';
+export { SkyUtil } from './src/main/ets/utils/SkyUtil';
+export { HttpUtil } from './src/main/ets/utils/HttpUtil';
+
+// 数据库导出
+export { RdbManager } from './src/main/ets/db/RdbManager';
+export { SocialRepository } from './src/main/ets/db/SocialRepository';

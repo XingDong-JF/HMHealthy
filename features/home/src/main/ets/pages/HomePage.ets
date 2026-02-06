@@ -12,7 +12,9 @@ import {
   PlanStatus,
   WeatherCard,
   HealthCard,
-  AIAssistantCard
+  AIAssistantCard,
+  PostData,
+  SocialRepository
 } from '@ohos/common'
 
 @Component
@@ -27,6 +29,13 @@ export struct HomePage {
     new PlanItem('2', '力量训练', '18:00 - 19:00', '💪', PlanStatus.IN_PROGRESS),
     new PlanItem('3', '瑜伽放松', '21:00 - 21:30', '🧘', PlanStatus.NOT_STARTED)
   ]
+  @State homePosts: PostData[] = []
+
+  @Link currentTab: string
+
+  async aboutToAppear() {
+    this.homePosts = (await SocialRepository.getPosts()).slice(0, 2)
+  }
 
   build() {
     Scroll() {
@@ -444,31 +453,25 @@ export struct HomePage {
         Text('更多 >')
           .fontSize(14)
           .fontColor('#14B8A6')
+          .onClick(() => {
+            this.currentTab = Constants.NAV_SOCIAL // Jump to Social Tab
+          })
       }
       .width('100%')
       .margin({ bottom: 16 })
 
       // 帖子列表
       Column() {
-        this.SocialPostItem(
-          '🧑‍💼',
-          '运动达人小王',
-          '10分钟前',
-          '今天完成了人生第一个半马！感谢一直以来的坚持和训练 💪',
-          128,
-          32,
-          true
-        )
-
-        this.SocialPostItem(
-          '👩‍🦰',
-          '瑜伽爱好者',
-          '30分钟前',
-          '分享一组晨间瑜伽动作，帮助大家开启活力满满的一天～',
-          86,
-          15,
-          false
-        )
+        if (this.homePosts.length > 0) {
+          ForEach(this.homePosts, (post: PostData, index: number) => {
+            this.SocialPostItem(post, index === 0)
+          })
+        } else {
+          Text('加载中...')
+            .fontSize(14)
+            .fontColor('#9CA3AF')
+            .padding(20)
+        }
       }
     }
     .width('100%')
@@ -483,19 +486,11 @@ export struct HomePage {
   }
 
   @Builder
-  SocialPostItem(
-    avatar: string,
-    name: string,
-    time: string,
-    content: string,
-    likes: number,
-    comments: number,
-    showImage: boolean
-  ) {
+  SocialPostItem(post: PostData, showImage: boolean) {
     Column() {
       Row() {
         Stack({ alignContent: Alignment.Center }) {
-          Text(avatar)
+          Text(post.avatar)
             .fontSize(20)
         }
         .width(40)
@@ -504,12 +499,12 @@ export struct HomePage {
         .backgroundColor('#F3F4F6')
 
         Column() {
-          Text(name)
+          Text(post.name)
             .fontSize(14)
             .fontWeight(FontWeight.Medium)
             .fontColor('#1F2937')
 
-          Text(time)
+          Text(post.time)
             .fontSize(12)
             .fontColor('#9CA3AF')
             .margin({ top: 2 })
@@ -519,7 +514,7 @@ export struct HomePage {
       }
       .width('100%')
 
-      Text(content)
+      Text(post.content)
         .fontSize(14)
         .fontColor('#4B5563')
         .lineHeight(22)
@@ -528,9 +523,9 @@ export struct HomePage {
         .textOverflow({ overflow: TextOverflow.Ellipsis })
 
       // 图片（仅手机端首条显示）
-      if (showImage && !(this.currentBreakpoint === BreakpointType.LG)) {
+      if (showImage && post.images.length > 0 && !(this.currentBreakpoint === BreakpointType.LG)) {
         Stack({ alignContent: Alignment.Center }) {
-          Text('🏃‍♂️')
+          Text(post.images[0])
             .fontSize(48)
         }
         .width('100%')
@@ -547,7 +542,7 @@ export struct HomePage {
         Row() {
           Text('❤️')
             .fontSize(14)
-          Text(likes.toString())
+          Text(post.formattedLikes)
             .fontSize(12)
             .fontColor('#9CA3AF')
             .margin({ left: 4 })
@@ -556,7 +551,7 @@ export struct HomePage {
         Row() {
           Text('💬')
             .fontSize(14)
-          Text(comments.toString())
+          Text(post.formattedComments)
             .fontSize(12)
             .fontColor('#9CA3AF')
             .margin({ left: 4 })
@@ -572,5 +567,13 @@ export struct HomePage {
       color: '#F9FAFB'
     })
     .margin({ bottom: 16 })
+    .onClick(() => {
+      this.currentTab = Constants.NAV_SOCIAL
+      // 这里简单跳转，实际应传参 openDetail。
+      // 由于 Home 模块无法直接引用 Social 模块的类型（循环依赖），
+      // 且当前架构为简单的 Tab 切换，暂只实现跳转。
+      // 若需传参，需借助 AppStorage 或路由参数。
+      AppStorage.setOrCreate('jumpToPostId', post.id) // 真实 ID
+    })
   }
 }

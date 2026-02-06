@@ -7,19 +7,237 @@ import {
   Constants,
   BreakpointType,
   PostData,
-  PostCard
+  PostCard,
+  ReportDialog,
+  PostDetailDialog,
+  PostPublishDialog,
+  HotTopicDialog,
+  DistributedObjectUtil,
+  DistributedFileUtil,
+  RdbManager,
+  SocialRepository
 } from '@ohos/common'
+import { promptAction } from '@kit.ArkUI'
+
+import { common } from '@kit.AbilityKit'
+import distributedDataObject from '@ohos.data.distributedDataObject'
 
 @Component
 export struct SocialPage {
   @StorageProp('currentBreakpoint') currentBreakpoint: BreakpointType = BreakpointType.SM
   @State searchText: string = ''
-  @State posts: PostData[] = this.initPosts()
+  @State posts: PostData[] = [] // Displayed posts
+  private allPosts: PostData[] = [] // Source of truth
+  @State reportingPostId: string = ''
+  
+  // 分布式对象 - 用于会话协同 (Handoff)
+  private distributedSession: distributedDataObject.DataObject | null = null
 
-  private hotSearches: string[] = [
+  private allHotSearches: string[] = [
     '减脂食谱', '跑步技巧', '瑜伽入门', '增肌饮食', '睡眠改善',
-    '马拉松训练', 'HIIT教程', '冥想放松', '健身房推荐', '运动装备'
+    '马拉松训练', 'HIIT教程', '冥想放松', '健身房推荐', '运动装备',
+    '核心力量', '体态矫正', '运动康复', '普拉提', '尊巴舞蹈',
+    '游泳技巧', '骑行路线', '登山装备', '滑雪入门', '冲浪体验'
   ]
+  @State hotSearches: string[] = []
+
+  @StorageLink('jumpToPostId') @Watch('onJumpToPostIdChange') jumpToPostId: string = ''
+
+  onJumpToPostIdChange() {
+    if (this.jumpToPostId) {
+      this.handleJumpToPost(this.jumpToPostId);
+    }
+  }
+
+  async aboutToAppear() {
+    // 0. 初始化工具类
+    DistributedFileUtil.init(getContext(this) as common.UIAbilityContext)
+
+    this.swapHotSearches()
+    // 1. 初始化 DB
+    await RdbManager.getInstance().init(getContext(this) as common.UIAbilityContext);
+    // 2. 初始化预置数据
+    await SocialRepository.initData();
+    // 3. 加载数据
+    await this.reloadPosts();
+    
+    // 4. 监听分布式数据变更 (DB)
+    SocialRepository.onDataChange(() => {
+      this.reloadPosts();
+    });
+
+    // 5. 初始化分布式会话对象 (Object)
+    this.initDistributedSession();
+
+    // 6. 检查是否需要跳转到详情 (初始化时也检查一次)
+    if (this.jumpToPostId) {
+      this.handleJumpToPost(this.jumpToPostId);
+    }
+  }
+
+  initDistributedSession() {
+    const context = getContext(this) as common.UIAbilityContext;
+    // 定义数据结构
+    const source = new SessionDataClass();
+    this.distributedSession = DistributedObjectUtil.getInstance().createObject(context, source);
+    
+    DistributedObjectUtil.getInstance().onChange(this.distributedSession, (sessionId, fields) => {
+      if (fields.includes('currentPostId') && this.distributedSession) {
+        const remotePostId = this.distributedSession['currentPostId'] as string;
+        const remoteDevice = this.distributedSession['deviceName'] as string;
+        const timestamp = this.distributedSession['timestamp'] as number;
+        
+        // 简单防抖：如果时间戳在 5 秒内，且不是本机发的（这里简化判断，实际应比对 deviceId）
+        if (remotePostId && Date.now() - timestamp < 5000) {
+           // 提示用户是否继续阅读
+           promptAction.showDialog({
+             title: '跨端协同',
+             message: `检测到您在 ${remoteDevice || '其他设备'} 上正在浏览帖子，是否继续阅读？`,
+             buttons: [
+               { text: '取消', color: '#6B7280' },
+               { text: '继续阅读', color: '#14B8A6' }
+             ]
+           }).then((resp) => {
+             if (resp.index === 1) {
+               this.handleJumpToPost(remotePostId);
+             }
+           });
+        }
+      }
+    });
+  }
+
+  handleJumpToPost(postId: string) {
+    AppStorage.setOrCreate('jumpToPostId', ''); // 清除
+    const targetPost = this.allPosts.find(p => p.id === postId);
+    if (targetPost) {
+      this.openDetail(targetPost);
+    } else {
+      // 可能还没加载到或者不存在
+      promptAction.showToast({ message: '未找到该帖子' });
+    }
+  }
+  
+  updateDistributedSession(postId: string) {
+    if (this.distributedSession) {
+      this.distributedSession['currentPostId'] = postId;
+      this.distributedSession['deviceName'] = this.currentBreakpoint === BreakpointType.LG ? 'Tablet' : 'Phone';
+      this.distributedSession['timestamp'] = Date.now();
+    }
+  }
+
+  async reloadPosts() {
+    this.allPosts = await SocialRepository.getPosts();
+    this.filterPosts();
+  }
+
+  filterPosts() {
+    if (!this.searchText) {
+      this.posts = [...this.allPosts]
+    } else {
+      const keyword = this.searchText.toLowerCase()
+      this.posts = this.allPosts.filter(post => 
+        post.content.toLowerCase().includes(keyword) || 
+        post.name.toLowerCase().includes(keyword) ||
+        (post.topics && post.topics.some(t => t.toLowerCase().includes(keyword)))
+      )
+    }
+  }
+
+  reportDialogController: CustomDialogController = new CustomDialogController({
+    builder: ReportDialog({
+      onConfirm: (reason: string) => {
+        promptAction.showToast({ message: '已举报: ' + reason })
+      }
+    }),
+    alignment: DialogAlignment.Center,
+    customStyle: true
+  })
+
+  detailDialogController: CustomDialogController | null = null
+  publishDialogController: CustomDialogController | null = null
+  
+  hotTopicDialogController: CustomDialogController = new CustomDialogController({
+    builder: HotTopicDialog({
+      onTopicClick: (topic: string) => {
+        this.searchText = topic
+        this.filterPosts()
+      }
+    }),
+    alignment: DialogAlignment.Center,
+    customStyle: true
+  })
+
+  openDetail(post: PostData) {
+    // 更新分布式会话状态，通知其他设备
+    this.updateDistributedSession(post.id);
+
+    this.detailDialogController = new CustomDialogController({
+      builder: PostDetailDialog({
+        post: post
+      }),
+      alignment: DialogAlignment.Center,
+      customStyle: true
+    })
+    this.detailDialogController.open()
+  }
+
+  openPublish() {
+    this.publishDialogController = new CustomDialogController({
+      builder: PostPublishDialog({
+        onPublish: (content: string, images: string[], topics: string[]) => {
+          this.handlePublish(content, images, topics)
+        }
+      }),
+      alignment: DialogAlignment.Center,
+      customStyle: true
+    })
+    this.publishDialogController.open()
+  }
+
+  async handlePublish(content: string, images: string[], topics: string[]) {
+    // 处理图片：复制到分布式目录
+    const distributedImages: string[] = []
+    for (const imgUri of images) {
+      const fileName = await DistributedFileUtil.copyToDistributedDir(imgUri)
+      if (fileName) {
+        // 只存储文件名，不存储完整路径，以便跨设备解析
+        distributedImages.push(fileName)
+      } else {
+        // 降级处理：如果复制失败，仍使用本地路径（可能无法在对端显示）
+        distributedImages.push(imgUri)
+      }
+    }
+
+    // 模拟当前用户
+    const newPost = PostData.create(
+      Date.now().toString(),
+      '👨‍💻',
+      '我',
+      false,
+      '刚刚',
+      content,
+      distributedImages,
+      0,
+      0,
+      0,
+      false,
+      topics
+    )
+
+    // 写入 DB
+    await SocialRepository.addPost(newPost)
+
+    // 重新加载并刷新
+    await this.reloadPosts()
+    
+    promptAction.showToast({ message: '发布成功' })
+  }
+
+  swapHotSearches() {
+    const shuffled = [...this.allHotSearches].sort(() => 0.5 - Math.random())
+    this.hotSearches = shuffled.slice(0, 10)
+  }
 
   private trendingTopics: LocalTrendingTopic[] = [
     new LocalTrendingTopic('#跑步打卡', '5.2万讨论'),
@@ -28,31 +246,11 @@ export struct SocialPage {
     new LocalTrendingTopic('#瑜伽日常', '1.5万讨论')
   ]
 
-  private recommendUsers: LocalRecommendUser[] = [
+  @State recommendUsers: LocalRecommendUser[] = [
     new LocalRecommendUser('🏋️', '力量训练师', '12.5万'),
     new LocalRecommendUser('🏃‍♀️', '马拉松达人', '8.3万'),
     new LocalRecommendUser('🥗', '健康饮食家', '6.1万')
   ]
-
-  private initPosts(): PostData[] {
-    return [
-      PostData.create('1', '👨‍🦱', '健身教练老李', true, '5分钟前',
-        '分享一个很多人都做错的深蹲动作要点：\n\n1. 脚尖微微外展30度\n2. 膝盖跟随脚尖方向\n3. 下蹲时臀部先往后坐\n4. 保持核心收紧\n\n记住这四点，深蹲效果翻倍！💪',
-        ['🏋️‍♂️'], 2341, 186, 423, false),
-      PostData.create('2', '👩', '跑步爱好者小美', false, '15分钟前',
-        '今天完成了人生第一个半程马拉松！21.0975公里，用时2小时05分钟。\n\n感谢这半年来的坚持，从5公里都跑不下来，到现在能完成半马。运动真的能改变一个人！#半马打卡 #跑步日记',
-        ['🏃‍♀️', '🎖️', '🌅'], 5672, 342, 156, true),
-      PostData.create('3', '🧔', '营养师王博士', true, '1小时前',
-        '运动后的黄金30分钟补充指南：\n\n✅ 优质蛋白质 20-30g\n✅ 碳水化合物 40-60g\n✅ 水分补充 500ml以上\n\n推荐组合：香蕉+蛋白粉+牛奶，简单又有效！',
-        [], 1823, 97, 234, false),
-      PostData.create('4', '👱‍♀️', '瑜伽导师Anna', true, '2小时前',
-        '早安～分享今天的晨间瑜伽序列：\n\n1. 猫牛式 x10\n2. 下犬式 30秒\n3. 战士一式 每边30秒\n4. 三角式 每边30秒\n5. 婴儿式 1分钟\n\n每天10分钟，唤醒身体活力✨',
-        ['🧘‍♀️', '🌸'], 3421, 156, 567, false),
-      PostData.create('5', '🧑‍💻', '程序员健身日记', false, '3小时前',
-        '作为一个996的程序员，分享我的碎片化健身方案：\n\n⏰ 早起15分钟做拉伸\n⏰ 午休时间快走20分钟\n⏰ 晚上睡前10分钟核心训练\n\n坚持3个月，体重降了8斤，精神状态好了很多！',
-        ['💻', '🏃'], 8934, 423, 1234, true)
-    ]
-  }
 
   build() {
     Stack({ alignContent: Alignment.BottomEnd }) {
@@ -90,6 +288,9 @@ export struct SocialPage {
             .backgroundColor('#14B8A6')
             .borderRadius(Constants.RADIUS_FULL)
             .padding({ left: 20, right: 20 })
+            .onClick(() => {
+              this.openPublish()
+            })
           }
           .width('100%')
           .padding({ left: 24, right: 24, top: 24, bottom: 16 })
@@ -125,20 +326,26 @@ export struct SocialPage {
 
       // 发帖按钮 - 手机端
       if (this.currentBreakpoint !== BreakpointType.LG) {
-        Button() {
-          Text('✏️')
-            .fontSize(24)
+        Column() {
+          Button() {
+            Text('✏️')
+              .fontSize(24)
+          }
+          .width(56)
+          .height(56)
+          .borderRadius(28)
+          .backgroundColor('#14B8A6')
+          .shadow({
+            radius: 12,
+            color: 'rgba(20, 184, 166, 0.4)',
+            offsetY: 4
+          })
+          .onClick(() => {
+            this.openPublish()
+          })
         }
-        .width(56)
-        .height(56)
-        .borderRadius(28)
-        .backgroundColor('#14B8A6')
-        .shadow({
-          radius: 12,
-          color: 'rgba(20, 184, 166, 0.4)',
-          offsetY: 4
-        })
         .margin({ right: 16, bottom: 80 })
+        .zIndex(999) // Ensure it's on top
       }
     }
     .width('100%')
@@ -162,6 +369,7 @@ export struct SocialPage {
             .height('100%')
             .onChange((value: string) => {
               this.searchText = value
+              this.filterPosts()
             })
         }
         .width('100%')
@@ -183,6 +391,9 @@ export struct SocialPage {
             Text('换一换')
               .fontSize(12)
               .fontColor('#9CA3AF')
+              .onClick(() => {
+                this.swapHotSearches()
+              })
           }
           .width('100%')
           .margin({ bottom: 12 })
@@ -196,6 +407,10 @@ export struct SocialPage {
               .backgroundColor(index < 3 ? '#FFF7ED' : '#F3F4F6')
               .borderRadius(Constants.RADIUS_FULL)
               .margin({ right: 8, bottom: 8 })
+              .onClick(() => {
+                this.searchText = tag
+                this.filterPosts()
+              })
             })
           }
           .width('100%')
@@ -208,43 +423,88 @@ export struct SocialPage {
 
         // 帖子列表
         Column() {
-          ForEach(this.posts, (post: PostData) => {
-            PostCard({
-              post: post,
-              currentBreakpoint: this.currentBreakpoint
-            })
-              .margin({ top: this.currentBreakpoint === BreakpointType.LG ? 12 : 0 })
-              .border(this.currentBreakpoint === BreakpointType.LG ? {} : {
-                width: { bottom: 1 },
-                color: '#F3F4F6'
+          if (this.posts.length === 0) {
+            // 空状态
+            Column() {
+              Text('暂无相关内容')
+                .fontSize(14)
+                .fontColor('#9CA3AF')
+                .margin({ top: 40 })
+            }
+            .width('100%')
+            .alignItems(HorizontalAlign.Center)
+          } else {
+            ForEach(this.posts, (post: PostData) => {
+              PostCard({
+                post: post,
+                currentBreakpoint: this.currentBreakpoint,
+                onMoreClick: () => {
+                  this.showMoreMenu(post)
+                },
+                onContentClick: () => {
+                  this.openDetail(post)
+                },
+                onCommentClick: () => {
+                  this.openDetail(post)
+                }
               })
-          })
+                .margin({ top: this.currentBreakpoint === BreakpointType.LG ? 12 : 0 })
+                .border(this.currentBreakpoint === BreakpointType.LG ? {} : {
+                  width: { bottom: 1 },
+                  color: '#F3F4F6'
+                })
+            })
+          }
         }
         .margin({ top: 12 })
+        .alignItems(HorizontalAlign.Start) // 确保顶部对齐
 
-        // 加载更多
-        Row() {
-          LoadingProgress()
-            .width(20)
-            .height(20)
-            .color('#14B8A6')
-
-          Text('加载更多...')
-            .fontSize(13)
-            .fontColor('#9CA3AF')
-            .margin({ left: 8 })
-        }
-        .width('100%')
-        .justifyContent(FlexAlign.Center)
-        .padding({ top: 20, bottom: this.currentBreakpoint === BreakpointType.LG ? 20 : 80 })
+        // 加载更多 (已移除)
+        // Row() { ... }
       }
       .width('100%')
       .padding(this.currentBreakpoint === BreakpointType.LG ? { top: 0 } : { top: 12 })
+      .alignItems(HorizontalAlign.Start) // 确保搜索框在顶部
     }
     .width('100%')
     .layoutWeight(1)
     .scrollBar(BarState.Off)
     .edgeEffect(EdgeEffect.Spring)
+    .align(Alignment.Top) // 确保 Scroll 内容从顶部开始
+  }
+
+  @Builder
+  MoreMenu(post: PostData) {
+    Menu() {
+      MenuItem({ content: '举报' })
+        .onClick(() => {
+          this.reportingPostId = post.id
+          this.reportDialogController.open()
+        })
+    }
+  }
+
+  showMoreMenu(post: PostData) {
+    // 实际开发中，bindMenu 绑定在组件上更方便。
+    // 这里由于 PostCard 是子组件，通过回调触发，需要一种方式显示菜单。
+    // 简化处理：直接显示举报弹窗，或者使用 actionSheet
+    // 根据需求 "先显示二级菜单，再选择举报"，使用 ActionSheet 比较合适
+    ActionSheet.show({
+      title: '更多操作',
+      message: '请选择',
+      autoCancel: true,
+      alignment: DialogAlignment.Bottom,
+      offset: { dx: 0, dy: -10 },
+      sheets: [
+        {
+          title: '举报',
+          action: () => {
+            this.reportingPostId = post.id
+            this.reportDialogController.open()
+          }
+        }
+      ]
+    })
   }
 
   @Builder
@@ -278,6 +538,10 @@ export struct SocialPage {
               width: { bottom: 1 },
               color: '#F9FAFB'
             })
+            .onClick(() => {
+              this.searchText = topic.tagText
+              this.filterPosts()
+            })
           })
 
           Text('查看更多话题')
@@ -286,6 +550,9 @@ export struct SocialPage {
             .margin({ top: 12 })
             .width('100%')
             .textAlign(TextAlign.Center)
+            .onClick(() => {
+              this.hotTopicDialogController.open()
+            })
         }
         .width('100%')
         .padding(20)
@@ -331,15 +598,32 @@ export struct SocialPage {
               .layoutWeight(1)
               .margin({ left: 12 })
 
-              Text('关注')
+              Text(user.isFollowing ? '已关注' : '关注')
                 .fontSize(13)
-                .fontColor('#14B8A6')
+                .fontColor(user.isFollowing ? '#9CA3AF' : '#14B8A6')
                 .padding({ left: 12, right: 12, top: 6, bottom: 6 })
                 .border({
                   width: 1,
-                  color: '#14B8A6'
+                  color: user.isFollowing ? '#D1D5DB' : '#14B8A6'
                 })
                 .borderRadius(Constants.RADIUS_FULL)
+                .onClick(() => {
+                  const index = this.recommendUsers.indexOf(user)
+                  if (index !== -1) {
+                    const newState = !user.isFollowing
+                    this.recommendUsers[index] = new LocalRecommendUser(
+                      user.avatarIcon,
+                      user.userName,
+                      user.followersCount,
+                      newState
+                    )
+                    if (newState) {
+                      promptAction.showToast({ message: '已关注' })
+                    } else {
+                      promptAction.showToast({ message: '已取消关注' })
+                    }
+                  }
+                })
             }
             .width('100%')
             .margin({ bottom: 16 })
@@ -357,42 +641,56 @@ export struct SocialPage {
         .margin({ top: 16 })
 
         // 活动推广
-        Column() {
-          Text('🏆')
-            .fontSize(32)
+          Column() {
+            Text('🏆')
+              .fontSize(32)
 
-          Text('线上马拉松挑战')
-            .fontSize(18)
+            Text('线上马拉松挑战')
+              .fontSize(18)
+              .fontWeight(FontWeight.Bold)
+              .fontColor(Color.White)
+              .margin({ top: 12 })
+
+            Text('完成21km获得专属勋章和奖励')
+              .fontSize(13)
+              .fontColor('rgba(255, 255, 255, 0.8)')
+              .margin({ top: 4 })
+
+            Button('立即参加')
+              .width('100%')
+              .height(40)
+              .fontSize(14)
+              .fontWeight(FontWeight.Medium)
+              .fontColor('#8B5CF6')
+              .backgroundColor(Color.White)
+              .borderRadius(Constants.RADIUS_MD)
+              .margin({ top: 16 })
+          }
+          .width('100%')
+          .padding(20)
+          .alignItems(HorizontalAlign.Start)
+          .borderRadius(Constants.RADIUS_LG)
+          .linearGradient({
+            direction: GradientDirection.RightBottom,
+            colors: [['#8B5CF6', 0], ['#A855F7', 1]]
+          })
+          .margin({ top: 16 })
+
+          // Tablet端发帖按钮
+          Button('发布动态')
+            .width('100%')
+            .height(48)
+            .fontSize(16)
             .fontWeight(FontWeight.Bold)
             .fontColor(Color.White)
-            .margin({ top: 12 })
-
-          Text('完成21km获得专属勋章和奖励')
-            .fontSize(13)
-            .fontColor('rgba(255, 255, 255, 0.8)')
-            .margin({ top: 4 })
-
-          Button('立即参加')
-            .width('100%')
-            .height(40)
-            .fontSize(14)
-            .fontWeight(FontWeight.Medium)
-            .fontColor('#8B5CF6')
-            .backgroundColor(Color.White)
-            .borderRadius(Constants.RADIUS_MD)
+            .backgroundColor('#14B8A6')
+            .borderRadius(Constants.RADIUS_LG)
             .margin({ top: 16 })
+            .onClick(() => {
+              this.openPublish()
+            })
         }
         .width('100%')
-        .padding(20)
-        .alignItems(HorizontalAlign.Start)
-        .borderRadius(Constants.RADIUS_LG)
-        .linearGradient({
-          direction: GradientDirection.RightBottom,
-          colors: [['#8B5CF6', 0], ['#A855F7', 1]]
-        })
-        .margin({ top: 16 })
-      }
-      .width('100%')
     }
     .width('100%')
     .scrollBar(BarState.Off)
@@ -414,10 +712,18 @@ class LocalRecommendUser {
   avatarIcon: string = ''
   userName: string = ''
   followersCount: string = ''
+  isFollowing: boolean = false
 
-  constructor(avatarIcon: string, userName: string, followersCount: string) {
+  constructor(avatarIcon: string, userName: string, followersCount: string, isFollowing: boolean = false) {
     this.avatarIcon = avatarIcon
     this.userName = userName
     this.followersCount = followersCount
+    this.isFollowing = isFollowing
   }
+}
+
+class SessionDataClass {
+  currentPostId: string | undefined = undefined;
+  deviceName: string | undefined = undefined;
+  timestamp: number | undefined = undefined;
 }

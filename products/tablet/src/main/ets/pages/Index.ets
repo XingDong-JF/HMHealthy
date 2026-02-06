@@ -45,7 +45,7 @@ struct Index {
           // 页面内容
           Stack({ alignContent: Alignment.TopStart }) {
             if (this.currentTab === Constants.NAV_HOME) {
-              HomePage()
+              HomePage({ currentTab: $currentTab })
                 .transition(TransitionEffect.OPACITY.animation({ duration: 200 }))
             } else if (this.currentTab === Constants.NAV_PLAN) {
               PlanPage()

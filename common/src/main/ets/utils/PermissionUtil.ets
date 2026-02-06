@@ -20,6 +20,7 @@ export class PermissionUtil {
       for (let i = 0; i < length; i++) {
         if (grantStatus[i] !== 0) {
           // 用户拒绝授权
+          console.warn(`[Permission] Request denied for index ${i}, permission: ${permissions[i]}`);
           return false;
         }
       }
@@ -35,7 +36,7 @@ export class PermissionUtil {
    */
   static async checkPermission(permission: Permissions): Promise<boolean> {
     const atManager = abilityAccessCtrl.createAtManager();
-    let grantStatus: abilityAccessCtrl.GrantStatus;
+    let grantStatus: abilityAccessCtrl.GrantStatus = abilityAccessCtrl.GrantStatus.PERMISSION_DENIED;
 
     // 获取应用程序的accessTokenID
     let tokenId: number = 0;
@@ -45,6 +46,7 @@ export class PermissionUtil {
       tokenId = appInfo.accessTokenId;
     } catch (err) {
       console.error(`getBundleInfoForSelf failed, code is ${err.code}, message is ${err.message}`);
+      return false;
     }
 
     // 校验应用是否被授予权限

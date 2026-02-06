@@ -4,7 +4,7 @@
 import { AbilityConstant, UIAbility, Want } from '@kit.AbilityKit'
 import { hilog } from '@kit.PerformanceAnalysisKit'
 import { window } from '@kit.ArkUI'
-import { BreakpointSystem, BreakpointType } from '@ohos/common'
+import { BreakpointSystem, BreakpointType, RdbManager, SocialRepository } from '@ohos/common'
 
 const TAG = 'TabletAbility'
 const DOMAIN = 0x0000
@@ -15,6 +15,20 @@ export default class TabletAbility extends UIAbility {
   onCreate(want: Want, launchParam: AbilityConstant.LaunchParam): void {
     hilog.info(DOMAIN, TAG, '%{public}s', 'Ability onCreate')
     AppStorage.setOrCreate('currentBreakpoint', BreakpointType.LG)
+    
+    // 初始化数据库和数据
+    this.initData()
+  }
+
+  async initData() {
+    try {
+      await RdbManager.getInstance().init(this.context)
+      await SocialRepository.initData()
+      await SocialRepository.getPosts() 
+      hilog.info(DOMAIN, TAG, 'Data initialized successfully')
+    } catch (err) {
+      hilog.error(DOMAIN, TAG, 'Failed to initialize data: %{public}s', JSON.stringify(err) ?? '')
+    }
   }
 
   onDestroy(): void {

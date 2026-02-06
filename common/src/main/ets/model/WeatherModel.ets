@@ -38,6 +38,24 @@ export interface Realtime {
   temperature: number;
   skycon: string;
   air_quality: AirQuality;
+  humidity: number;
+  wind: Wind;
+  life_index: RealtimeLifeIndex;
+}
+
+export interface Wind {
+  speed: number;
+  direction: number;
+}
+
+export interface RealtimeLifeIndex {
+  ultraviolet: LifeIndexItem;
+  comfort?: LifeIndexItem;
+}
+
+export interface LifeIndexItem {
+  index: number;
+  desc: string;
 }
 
 export interface AirQuality {
