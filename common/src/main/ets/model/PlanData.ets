@@ -138,6 +138,21 @@ export class PlanData {
     plan.status = PlanStatus.NOT_STARTED
     return plan
   }
+
+  // Helper method to convert to plain object if needed, though RdbManager uses ValuesBucket directly
+  toValuesBucket(): Record<string, Object> {
+     return {
+        'id': this.id,
+        'title': this.title,
+        'description': this.description,
+        'totalWeeks': this.totalWeeks,
+        'currentWeek': this.currentWeek,
+        'startDate': this.startDate.getTime(),
+        'status': this.status === PlanStatus.COMPLETED ? 2 : (this.status === PlanStatus.IN_PROGRESS ? 1 : 0),
+        'progress': this.progress,
+        'gradientColors': JSON.stringify(this.gradientColors)
+     }
+  }
 }
 
 /**

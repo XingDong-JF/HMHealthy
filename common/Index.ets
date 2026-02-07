@@ -12,6 +12,7 @@ export { BreakpointSystem, BreakpointValue, BreakpointType, breakpointSystem } f
 // 数据模型导出
 export { HealthData, HeartRateData, SleepData, StepData } from './src/main/ets/model/HealthData'
 export { PlanData, PlanItem, PlanStatus, HistoryPlan, TodayGoalData } from './src/main/ets/model/PlanData'
+export { PlanRepository } from './src/main/ets/db/PlanRepository'
 export { UserData, UserStats, Achievement, MembershipInfo, MenuItemModel } from './src/main/ets/model/UserData'
 export { PostData, Comment, TrendingTopicModel, RecommendUserModel, HotSearchModel } from './src/main/ets/model/SocialData'
 export { WeatherData, WeatherCondition, AirQualityEnum } from './src/main/ets/model/WeatherData'
@@ -23,6 +24,9 @@ export { WeatherCard } from './src/main/ets/components/WeatherCard';
 export { HealthCard } from './src/main/ets/components/HealthCard';
 export { AIAssistantCard } from './src/main/ets/components/AIAssistantCard';
 export { PlanCard, RecommendPlanCard } from './src/main/ets/components/PlanCard';
+export { PlanExecuteDialog } from './src/main/ets/components/PlanExecuteDialog';
+export { PlanDetailDialog } from './src/main/ets/components/PlanDetailDialog';
+export { PlanCreateDialog } from './src/main/ets/components/PlanCreateDialog';
 export { PostCard } from './src/main/ets/components/PostCard';
 export { ReportDialog } from './src/main/ets/components/ReportDialog';
 export { PostDetailDialog } from './src/main/ets/components/PostDetailDialog';

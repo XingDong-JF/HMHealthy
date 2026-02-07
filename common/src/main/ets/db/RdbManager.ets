@@ -73,9 +73,40 @@ export class RdbManager {
       )
     `;
 
+    // 计划表
+    const createPlansTable = `
+      CREATE TABLE IF NOT EXISTS plans (
+        id TEXT PRIMARY KEY,
+        title TEXT,
+        description TEXT,
+        totalWeeks INTEGER,
+        currentWeek INTEGER,
+        startDate INTEGER,
+        status INTEGER,
+        progress INTEGER,
+        gradientColors TEXT
+      )
+    `;
+
+    // 计划打卡记录表
+    const createPlanRecordsTable = `
+      CREATE TABLE IF NOT EXISTS plan_records (
+        id TEXT PRIMARY KEY,
+        planId TEXT,
+        date INTEGER,
+        duration INTEGER,
+        calories INTEGER,
+        status INTEGER,
+        mood INTEGER,
+        actualDuration INTEGER
+      )
+    `;
+
     try {
       this.rdbStore.executeSql(createPostsTable);
       this.rdbStore.executeSql(createCommentsTable);
+      this.rdbStore.executeSql(createPlansTable);
+      this.rdbStore.executeSql(createPlanRecordsTable);
       
       // 尝试添加新字段 (用于兼容旧版本 DB)
       try {
@@ -84,10 +115,10 @@ export class RdbManager {
         // 字段可能已存在
       }
 
-      console.info('Table posts and comments created or updated.');
+      console.info('Tables created or updated.');
       
       // 设置为分布式表
-      this.rdbStore.setDistributedTables(['posts']);
+      this.rdbStore.setDistributedTables(['posts', 'plans', 'plan_records']);
       console.info('Set distributed tables successfully.');
     } catch (e) {
       console.error('ExecuteSql or setDistributedTables failed:', e);

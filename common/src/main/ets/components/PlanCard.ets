@@ -133,6 +133,7 @@ export struct PlanCard {
 
   private onStartTraining?: () => void
   private onViewDetail?: () => void
+  private onDelete?: () => void
 
   build() {
     Column() {
@@ -160,15 +161,34 @@ export struct PlanCard {
 
         Blank()
 
-        Text(`第${this.plan.currentWeek}周`)
-          .fontSize(12)
-          .fontColor(Color.White)
-          .padding({ left: 12, right: 12, top: 4, bottom: 4 })
-          .borderRadius(Constants.RADIUS_FULL)
-          .linearGradient({
-            direction: GradientDirection.Right,
-            colors: [[this.plan.gradientColors[0], 0], [this.plan.gradientColors[1], 1]]
-          })
+        Row() {
+          Text(`第${this.plan.currentWeek}周`)
+            .fontSize(12)
+            .fontColor(Color.White)
+            .padding({ left: 12, right: 12, top: 4, bottom: 4 })
+            .borderRadius(Constants.RADIUS_FULL)
+            .linearGradient({
+              direction: GradientDirection.Right,
+              colors: [[this.plan.gradientColors[0], 0], [this.plan.gradientColors[1], 1]]
+            })
+
+          // 删除按钮
+          if (this.onDelete) {
+            Button({ type: ButtonType.Circle, stateEffect: true }) {
+              Text('×')
+                .fontSize(20)
+                .fontColor('#9CA3AF')
+                .fontWeight(FontWeight.Bold)
+            }
+            .width(32)
+            .height(32)
+            .backgroundColor('#F3F4F6')
+            .margin({ left: 8 })
+            .onClick(() => {
+              this.onDelete?.()
+            })
+          }
+        }
       }
       .width('100%')
 

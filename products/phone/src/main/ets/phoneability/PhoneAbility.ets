@@ -4,7 +4,7 @@
 import { AbilityConstant, UIAbility, Want } from '@kit.AbilityKit'
 import { hilog } from '@kit.PerformanceAnalysisKit'
 import { window } from '@kit.ArkUI'
-import { BreakpointSystem, BreakpointType, RdbManager, SocialRepository } from '@ohos/common'
+import { BreakpointSystem, BreakpointType, RdbManager, SocialRepository, PlanRepository } from '@ohos/common'
 
 const TAG = 'PhoneAbility'
 const DOMAIN = 0x0000
@@ -23,6 +23,7 @@ export default class PhoneAbility extends UIAbility {
     try {
       await RdbManager.getInstance().init(this.context)
       await SocialRepository.initData()
+      await PlanRepository.initData()
       // 预加载数据，缓存到内存中（如果Repository有缓存机制）或者仅仅是确保DB ready
       // 由于 SocialPage.aboutToAppear 也会调用 getPosts，这里主要是为了预热 DB 连接
       await SocialRepository.getPosts() 

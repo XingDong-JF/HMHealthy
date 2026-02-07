@@ -4,7 +4,7 @@
 import { AbilityConstant, UIAbility, Want } from '@kit.AbilityKit'
 import { hilog } from '@kit.PerformanceAnalysisKit'
 import { window } from '@kit.ArkUI'
-import { BreakpointSystem, BreakpointType, RdbManager, SocialRepository } from '@ohos/common'
+import { BreakpointSystem, BreakpointType, RdbManager, SocialRepository, PlanRepository } from '@ohos/common'
 
 const TAG = 'TabletAbility'
 const DOMAIN = 0x0000
@@ -24,6 +24,7 @@ export default class TabletAbility extends UIAbility {
     try {
       await RdbManager.getInstance().init(this.context)
       await SocialRepository.initData()
+      await PlanRepository.initData()
       await SocialRepository.getPosts() 
       hilog.info(DOMAIN, TAG, 'Data initialized successfully')
     } catch (err) {
