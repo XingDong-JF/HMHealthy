@@ -1,8 +1,11 @@
 import { Constants } from '../constants/Constants';
+import { BreakpointType } from '../utils/BreakpointSystem';
 
 @CustomDialog
 export struct PlanCreateDialog {
   controller: CustomDialogController
+  @StorageProp('currentBreakpoint') currentBreakpoint: BreakpointType = BreakpointType.SM
+  
   onConfirm: (title: string, description: string, weeks: number, colors: string[]) => void = () => {}
 
   @State title: string = ''
@@ -113,7 +116,7 @@ export struct PlanCreateDialog {
       }
       .width('100%')
     }
-    .width('90%')
+    .width(this.currentBreakpoint === BreakpointType.LG ? 400 : '90%')
     .padding(24)
     .backgroundColor(Color.White)
     .borderRadius(Constants.RADIUS_LG)

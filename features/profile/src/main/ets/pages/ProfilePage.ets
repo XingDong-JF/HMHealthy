@@ -6,13 +6,21 @@ import {
   Constants,
   BreakpointType,
   UserData,
-  ActivityRings
+  ActivityRings,
+  WeeklyReportDialog
 } from '@ohos/common'
 
 @Component
 export struct ProfilePage {
   @StorageProp('currentBreakpoint') currentBreakpoint: BreakpointType = BreakpointType.SM
   @State userData: UserData = new UserData()
+
+  private weeklyReportDialogController: CustomDialogController = new CustomDialogController({
+    builder: WeeklyReportDialog(),
+    customStyle: true,
+    alignment: DialogAlignment.Center,
+    autoCancel: true
+  })
 
   private menuItems1: LocalMenuItemData[] = [
     new LocalMenuItemData('📊', '我的数据', ''),
@@ -583,6 +591,9 @@ export struct ProfilePage {
         .backgroundColor('rgba(255, 255, 255, 0.2)')
         .borderRadius(Constants.RADIUS_MD)
         .margin({ top: 16 })
+        .onClick(() => {
+          this.weeklyReportDialogController.open()
+        })
     }
     .width('100%')
     .padding(20)

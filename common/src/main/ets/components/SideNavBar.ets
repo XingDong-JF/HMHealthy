@@ -3,6 +3,9 @@
  * 完全还原React原型 SideNav.tsx
  */
 
+import { AiChatDialog } from './AiChatDialog'
+import { BreakpointType } from '../utils/BreakpointSystem'
+
 // 导航项数据类
 class NavTabItem {
   id: string
@@ -20,7 +23,10 @@ class NavTabItem {
 export struct SideNavBar {
   @Link currentTab: string
   @StorageProp('statusBarHeight') statusBarHeight: number = 0
+  @StorageProp('currentBreakpoint') currentBreakpoint: BreakpointType = BreakpointType.SM
   onTabChange: (tabId: string) => void = () => {}
+
+  aiDialogController: CustomDialogController | null = null
 
   private navTabs: NavTabItem[] = [
     new NavTabItem('home', '首页', '🏠'),
@@ -117,6 +123,16 @@ export struct SideNavBar {
           .width('100%')
           .height(36)
           .margin({ top: 12 })
+          .onClick(() => {
+            this.aiDialogController = new CustomDialogController({
+              builder: AiChatDialog({
+                promptType: 'chat'
+              }),
+              alignment: DialogAlignment.Center,
+              customStyle: true
+            })
+            this.aiDialogController.open()
+          })
       }
       .width('90%')
       .padding(16)

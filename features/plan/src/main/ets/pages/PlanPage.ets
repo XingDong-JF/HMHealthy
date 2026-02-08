@@ -12,6 +12,7 @@ import {
   PlanExecuteDialog,
   PlanDetailDialog,
   PlanCreateDialog,
+  AiChatDialog,
   PlanStatus,
   PlanRepository,
   TodayGoalData
@@ -33,6 +34,7 @@ export struct PlanPage {
   executeDialogController: CustomDialogController | null = null
   detailDialogController: CustomDialogController | null = null
   createDialogController: CustomDialogController | null = null
+  aiDialogController: CustomDialogController | null = null
 
   async aboutToAppear() {
     await this.refreshData()
@@ -147,6 +149,20 @@ export struct PlanPage {
       customStyle: true
     })
     this.createDialogController.open()
+  }
+
+  // 显示AI推荐弹窗
+  showAiDialog(): void {
+    this.aiDialogController = new CustomDialogController({
+      builder: AiChatDialog({
+        initialPrompt: '请根据我的运动情况推荐一个适合的运动计划',
+        autoGeneratePlan: true,
+        promptType: 'recommendation'
+      }),
+      alignment: this.currentBreakpoint === BreakpointType.LG ? DialogAlignment.Center : DialogAlignment.Bottom,
+      customStyle: true
+    })
+    this.aiDialogController.open()
   }
 
   build() {
@@ -590,6 +606,9 @@ export struct PlanPage {
       .linearGradient({
         direction: GradientDirection.Right,
         colors: [['#8B5CF6', 0], ['#A855F7', 1]]
+      })
+      .onClick(() => {
+        this.showAiDialog()
       })
 
       // 推荐计划列表

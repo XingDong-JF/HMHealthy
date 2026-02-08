@@ -102,11 +102,24 @@ export class RdbManager {
       )
     `;
 
+    // 聊天记录表
+    const createChatHistoryTable = `
+      CREATE TABLE IF NOT EXISTS chat_history (
+        id TEXT PRIMARY KEY,
+        role TEXT,
+        content TEXT,
+        type INTEGER,
+        timestamp INTEGER,
+        planData TEXT
+      )
+    `;
+
     try {
       this.rdbStore.executeSql(createPostsTable);
       this.rdbStore.executeSql(createCommentsTable);
       this.rdbStore.executeSql(createPlansTable);
       this.rdbStore.executeSql(createPlanRecordsTable);
+      this.rdbStore.executeSql(createChatHistoryTable);
       
       // 尝试添加新字段 (用于兼容旧版本 DB)
       try {
@@ -118,7 +131,7 @@ export class RdbManager {
       console.info('Tables created or updated.');
       
       // 设置为分布式表
-      this.rdbStore.setDistributedTables(['posts', 'plans', 'plan_records']);
+      this.rdbStore.setDistributedTables(['posts', 'plans', 'plan_records', 'chat_history']);
       console.info('Set distributed tables successfully.');
     } catch (e) {
       console.error('ExecuteSql or setDistributedTables failed:', e);

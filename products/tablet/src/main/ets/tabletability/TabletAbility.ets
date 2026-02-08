@@ -16,6 +16,10 @@ export default class TabletAbility extends UIAbility {
     hilog.info(DOMAIN, TAG, '%{public}s', 'Ability onCreate')
     AppStorage.setOrCreate('currentBreakpoint', BreakpointType.LG)
     
+    // 初始化AI建议缓存
+    AppStorage.setOrCreate('aiSuggestion', 'AI正在思考中...')
+    AppStorage.setOrCreate('lastSuggestionTime', 0)
+    
     // 初始化数据库和数据
     this.initData()
   }

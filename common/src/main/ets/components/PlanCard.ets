@@ -154,6 +154,7 @@ export struct PlanCard {
             Text(this.plan.description)
               .fontSize(12)
               .fontColor('#9CA3AF')
+              .width("70%")
               .margin({ top: 4 })
           }
         }

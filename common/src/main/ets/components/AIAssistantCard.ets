@@ -8,7 +8,7 @@ import { BreakpointType } from '../utils/BreakpointSystem'
 @Component
 export struct AIAssistantCard {
   @Prop currentBreakpoint: BreakpointType = BreakpointType.SM
-  @Prop suggestion: string = '根据您的健康数据，建议今天进行30分钟有氧运动'
+  @Prop suggestion: string = 'AI正在思考中...'
 
   private onViewDetail?: () => void
   private onStartChat?: () => void

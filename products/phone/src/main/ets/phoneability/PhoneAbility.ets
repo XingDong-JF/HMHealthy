@@ -15,6 +15,10 @@ export default class PhoneAbility extends UIAbility {
   onCreate(want: Want, launchParam: AbilityConstant.LaunchParam): void {
     hilog.info(DOMAIN, TAG, '%{public}s', 'Ability onCreate')
     
+    // 初始化AI建议缓存
+    AppStorage.setOrCreate('aiSuggestion', 'AI正在思考中...')
+    AppStorage.setOrCreate('lastSuggestionTime', 0)
+
     // 初始化数据库和数据
     this.initData()
   }

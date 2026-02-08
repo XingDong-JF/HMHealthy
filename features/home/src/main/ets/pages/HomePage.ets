@@ -14,8 +14,11 @@ import {
   HealthCard,
   AIAssistantCard,
   PostData,
-  SocialRepository
+  SocialRepository,
+  AiChatDialog
 } from '@ohos/common'
+
+import { DeepSeekUtil } from '@ohos/common/src/main/ets/utils/DeepSeekUtil'
 
 @Component
 export struct HomePage {
@@ -24,6 +27,9 @@ export struct HomePage {
   // 模拟数据
   @State weatherData: WeatherData = new WeatherData()
   @State healthData: HealthData = new HealthData()
+  @StorageProp('aiSuggestion') aiSuggestion: string = 'AI正在思考中...'
+  @StorageProp('lastSuggestionTime') lastSuggestionTime: number = 0
+  
   @State todayPlans: PlanItem[] = [
     new PlanItem('1', '晨跑 5公里', '06:30 - 07:00', '🏃', PlanStatus.COMPLETED),
     new PlanItem('2', '力量训练', '18:00 - 19:00', '💪', PlanStatus.IN_PROGRESS),
@@ -32,9 +38,49 @@ export struct HomePage {
   @State homePosts: PostData[] = []
 
   @Link currentTab: string
+  
+  chatDialogController: CustomDialogController | null = null
 
   async aboutToAppear() {
     this.homePosts = (await SocialRepository.getPosts()).slice(0, 2)
+    this.checkAndGenerateSuggestion()
+  }
+
+  async checkAndGenerateSuggestion() {
+    const now = Date.now()
+    const cached = AppStorage.get<number>('lastSuggestionTime') || 0
+    const cachedSuggestion = AppStorage.get<string>('aiSuggestion') || ''
+    // 缓存策略：30分钟内不重复请求
+    if (now - cached < 1800000 && cachedSuggestion !== '' && cachedSuggestion !== 'AI正在思考中...') {
+      return
+    }
+
+    // 获取当前天气信息 (Mock 或实际数据)
+    const weather = '多云'
+    const temp = 26
+    const aqi = '良'
+
+    try {
+      AppStorage.setOrCreate('aiSuggestion', 'AI正在为您生成健康建议...')
+      const suggestion = await DeepSeekUtil.generateSuggestion(weather, temp, aqi)
+      AppStorage.setOrCreate('aiSuggestion', suggestion)
+      AppStorage.setOrCreate('lastSuggestionTime', now)
+    } catch (e) {
+      AppStorage.setOrCreate('aiSuggestion', '暂时无法获取建议，请保持心情愉快哦！')
+    }
+  }
+
+  openChatDialog(initialPrompt: string = '', autoPlan: boolean = false) {
+    this.chatDialogController = new CustomDialogController({
+      builder: AiChatDialog({
+        initialPrompt: initialPrompt,
+        autoGeneratePlan: autoPlan
+      }),
+      alignment: this.currentBreakpoint === BreakpointType.LG ? DialogAlignment.Center : DialogAlignment.Bottom,
+      customStyle: true,
+      offset: { dx: 0, dy: this.currentBreakpoint === BreakpointType.LG ? 0 : 0 }
+    })
+    this.chatDialogController.open()
   }
 
   build() {
@@ -80,7 +126,13 @@ export struct HomePage {
       // AI助手模块
       AIAssistantCard({
         currentBreakpoint: this.currentBreakpoint,
-        suggestion: '根据您的健康数据，建议今天进行30分钟有氧运动'
+        suggestion: this.aiSuggestion,
+        onViewDetail: () => {
+          this.openChatDialog(this.aiSuggestion, true)
+        },
+        onStartChat: () => {
+          this.openChatDialog()
+        }
       })
         .margin({ top: 16 })
 
@@ -175,7 +227,13 @@ export struct HomePage {
         Column() {
           AIAssistantCard({
             currentBreakpoint: this.currentBreakpoint,
-            suggestion: '根据您的健康数据，建议今天进行30分钟有氧运动'
+            suggestion: this.aiSuggestion,
+            onViewDetail: () => {
+              this.openChatDialog(this.aiSuggestion, true)
+            },
+            onStartChat: () => {
+              this.openChatDialog()
+            }
           })
 
           Column() {

@@ -197,14 +197,58 @@ export class PlanRepository {
     if (resultSet.goToFirstRow()) {
       const plan = new PlanData();
       plan.id = resultSet.getString(resultSet.getColumnIndex('id'));
+      plan.title = resultSet.getString(resultSet.getColumnIndex('title'));
+      plan.description = resultSet.getString(resultSet.getColumnIndex('description'));
+      plan.totalWeeks = resultSet.getLong(resultSet.getColumnIndex('totalWeeks'));
+      plan.currentWeek = resultSet.getLong(resultSet.getColumnIndex('currentWeek'));
+      plan.startDate = new Date(resultSet.getLong(resultSet.getColumnIndex('startDate')));
       plan.progress = resultSet.getLong(resultSet.getColumnIndex('progress'));
-      plan.status = resultSet.getLong(resultSet.getColumnIndex('status')) === 2 ? PlanStatus.COMPLETED : PlanStatus.IN_PROGRESS;
-      // ... 其他字段按需加载
+      
+      const gradientColorsStr = resultSet.getString(resultSet.getColumnIndex('gradientColors'));
+      plan.gradientColors = JSON.parse(gradientColorsStr);
+      
+      const statusVal = resultSet.getLong(resultSet.getColumnIndex('status'));
+      plan.status = statusVal === 1 ? PlanStatus.IN_PROGRESS : 
+                   statusVal === 2 ? PlanStatus.COMPLETED : PlanStatus.NOT_STARTED;
+
       resultSet.close();
       return plan;
     }
     resultSet.close();
     return null;
+  }
+
+  /**
+   * 获取本周运动统计数据
+   */
+  static async getWeeklyStats(): Promise<string> {
+    const store = RdbManager.getInstance().getStore();
+    if (!store) return '暂无数据';
+
+    // 获取本周起始时间 (简单处理：过去7天)
+    const oneWeekAgo = Date.now() - 7 * 24 * 3600 * 1000;
+    
+    const predicates = new relationalStore.RdbPredicates(PlanRepository.TABLE_PLAN_RECORDS);
+    predicates.greaterThanOrEqualTo('date', oneWeekAgo);
+    
+    const resultSet = await store.query(predicates);
+    let totalDuration = 0;
+    let totalCalories = 0;
+    let days = 0;
+    
+    while (resultSet.goToNextRow()) {
+      totalDuration += resultSet.getDouble(resultSet.getColumnIndex('duration'));
+      totalCalories += resultSet.getDouble(resultSet.getColumnIndex('calories'));
+      days++;
+    }
+    resultSet.close();
+
+    return JSON.stringify({
+      totalDuration: Math.round(totalDuration),
+      totalCalories: Math.round(totalCalories),
+      workoutDays: days,
+      period: '近7天'
+    });
   }
 
   /**

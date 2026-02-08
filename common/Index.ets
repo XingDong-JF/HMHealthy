@@ -27,12 +27,14 @@ export { PlanCard, RecommendPlanCard } from './src/main/ets/components/PlanCard'
 export { PlanExecuteDialog } from './src/main/ets/components/PlanExecuteDialog';
 export { PlanDetailDialog } from './src/main/ets/components/PlanDetailDialog';
 export { PlanCreateDialog } from './src/main/ets/components/PlanCreateDialog';
+export { AiChatDialog } from './src/main/ets/components/AiChatDialog';
 export { PostCard } from './src/main/ets/components/PostCard';
 export { ReportDialog } from './src/main/ets/components/ReportDialog';
 export { PostDetailDialog } from './src/main/ets/components/PostDetailDialog';
 export { PostPublishDialog } from './src/main/ets/components/PostPublishDialog';
 export { HotTopicDialog } from './src/main/ets/components/HotTopicDialog';
 export { ActivityRings } from './src/main/ets/components/ActivityRings';
+export { WeeklyReportDialog } from './src/main/ets/components/WeeklyReportDialog';
 
 // 工具类导出
 export { PermissionUtil } from './src/main/ets/utils/PermissionUtil';
@@ -41,7 +43,9 @@ export { DistributedObjectUtil } from './src/main/ets/utils/DistributedObjectUti
 export { DistributedFileUtil } from './src/main/ets/utils/DistributedFileUtil';
 export { SkyUtil } from './src/main/ets/utils/SkyUtil';
 export { HttpUtil } from './src/main/ets/utils/HttpUtil';
+export { DeepSeekUtil } from './src/main/ets/utils/DeepSeekUtil';
 
 // 数据库导出
 export { RdbManager } from './src/main/ets/db/RdbManager';
 export { SocialRepository } from './src/main/ets/db/SocialRepository';
+export { ChatRepository } from './src/main/ets/db/ChatRepository';
