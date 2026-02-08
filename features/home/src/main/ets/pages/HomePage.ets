@@ -15,7 +15,9 @@ import {
   AIAssistantCard,
   PostData,
   SocialRepository,
-  AiChatDialog
+  AiChatDialog,
+  TrainingPage,
+  PlanRepository
 } from '@ohos/common'
 
 import { DeepSeekUtil } from '@ohos/common/src/main/ets/utils/DeepSeekUtil'
@@ -30,20 +32,33 @@ export struct HomePage {
   @StorageProp('aiSuggestion') aiSuggestion: string = 'AI正在思考中...'
   @StorageProp('lastSuggestionTime') lastSuggestionTime: number = 0
   
-  @State todayPlans: PlanItem[] = [
-    new PlanItem('1', '晨跑 5公里', '06:30 - 07:00', '🏃', PlanStatus.COMPLETED),
-    new PlanItem('2', '力量训练', '18:00 - 19:00', '💪', PlanStatus.IN_PROGRESS),
-    new PlanItem('3', '瑜伽放松', '21:00 - 21:30', '🧘', PlanStatus.NOT_STARTED)
-  ]
+  @State todayPlans: PlanItem[] = []
   @State homePosts: PostData[] = []
 
   @Link currentTab: string
   
   chatDialogController: CustomDialogController | null = null
+  trainingDialogController: CustomDialogController | null = null
 
   async aboutToAppear() {
     this.homePosts = (await SocialRepository.getPosts()).slice(0, 2)
     this.checkAndGenerateSuggestion()
+    this.refreshTodayPlans()
+    
+    // Listen for data changes
+    PlanRepository.onDataChange(() => {
+      this.refreshTodayPlans()
+    })
+  }
+
+  async refreshTodayPlans() {
+    this.todayPlans = await PlanRepository.getTodayPlans();
+  }
+
+  get todayProgress(): number {
+    if (this.todayPlans.length === 0) return 0;
+    const completed = this.todayPlans.filter(p => p.status === PlanStatus.COMPLETED).length;
+    return Math.round((completed / this.todayPlans.length) * 100);
   }
 
   async checkAndGenerateSuggestion() {
@@ -81,6 +96,19 @@ export struct HomePage {
       offset: { dx: 0, dy: this.currentBreakpoint === BreakpointType.LG ? 0 : 0 }
     })
     this.chatDialogController.open()
+  }
+
+  openTrainingPage(type: string) {
+    this.trainingDialogController = new CustomDialogController({
+      builder: TrainingPage({
+        trainingType: type
+      }),
+      alignment: DialogAlignment.Center,
+      customStyle: true,
+      autoCancel: false,
+      isModal: true
+    })
+    this.trainingDialogController.open()
   }
 
   build() {
@@ -269,27 +297,36 @@ export struct HomePage {
         Text('查看全部 >')
           .fontSize(14)
           .fontColor('#14B8A6')
+          .onClick(() => {
+            this.currentTab = Constants.NAV_PLAN
+          })
       }
       .width('100%')
       .margin({ bottom: 16 })
 
       // 计划列表
-      if (this.currentBreakpoint === BreakpointType.LG) {
-        // 平板端：三列网格
-        Row() {
-          ForEach(this.todayPlans, (item: PlanItem) => {
-            this.PlanItemCardTablet(item)
-          })
+      if (this.todayPlans.length === 0) {
+        Column() {
+           Text('今日暂无待办计划，快去添加吧！💪')
+             .fontSize(14)
+             .fontColor('#9CA3AF')
+             .margin({ top: 20, bottom: 20 })
         }
         .width('100%')
-        .justifyContent(FlexAlign.SpaceBetween)
+        .alignItems(HorizontalAlign.Center)
       } else {
-        // 手机端：垂直列表
-        Column() {
+        // 横向滚动列表
+        List({ space: 12 }) {
           ForEach(this.todayPlans, (item: PlanItem) => {
-            this.PlanItemCardPhone(item)
+            ListItem() {
+              this.PlanItemCardQuickStyle(item)
+            }
           })
         }
+        .listDirection(Axis.Horizontal)
+        .width('100%')
+        .height(130)
+        .scrollBar(BarState.Off)
       }
 
       // 进度条
@@ -301,7 +338,7 @@ export struct HomePage {
 
           Blank()
 
-          Text('33%')
+          Text(`${this.todayProgress}%`)
             .fontSize(13)
             .fontWeight(FontWeight.Medium)
             .fontColor('#14B8A6')
@@ -316,13 +353,14 @@ export struct HomePage {
             .backgroundColor('#F3F4F6')
 
           Row()
-            .width('33%')
+            .width(`${this.todayProgress}%`)
             .height(8)
             .borderRadius(4)
             .linearGradient({
               direction: GradientDirection.Right,
               colors: [['#14B8A6', 0], ['#10B981', 1]]
             })
+            .animation({ duration: 500, curve: Curve.EaseInOut })
         }
         .width('100%')
         .margin({ top: 8 })
@@ -344,6 +382,32 @@ export struct HomePage {
       color: 'rgba(0, 0, 0, 0.05)',
       offsetY: 2
     })
+  }
+
+  @Builder
+  PlanItemCardQuickStyle(item: PlanItem) {
+    Column() {
+      Text(item.icon)
+        .fontSize(28)
+
+      Text(item.title)
+        .fontSize(13)
+        .fontWeight(FontWeight.Medium)
+        .fontColor('#1F2937')
+        .margin({ top: 8 })
+        .maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+      
+      Text(item.status === PlanStatus.COMPLETED ? '已完成' : '待完成')
+        .fontSize(11)
+        .fontColor(item.status === PlanStatus.COMPLETED ? '#059669' : '#6B7280')
+        .margin({ top: 4 })
+    }
+    .width(110)
+    .height(110)
+    .justifyContent(FlexAlign.Center)
+    .backgroundColor(item.status === PlanStatus.COMPLETED ? '#D1FAE5' : '#F3F4F6')
+    .borderRadius(Constants.RADIUS_MD)
   }
 
   @Builder
@@ -451,17 +515,25 @@ export struct HomePage {
         GridItem() {
           this.QuickActionItem('🏃', '开始跑步', '#FFF7ED', '#EA580C')
         }
+        .onClick(() => this.openTrainingPage('户外跑步'))
+
         GridItem() {
           this.QuickActionItem('🚴', '骑行记录', '#EFF6FF', '#2563EB')
         }
+        .onClick(() => this.openTrainingPage('户外骑行'))
+
         GridItem() {
           this.QuickActionItem('🏊', '游泳打卡', '#ECFEFF', '#0891B2')
         }
+        .onClick(() => this.openTrainingPage('游泳训练'))
+
         GridItem() {
           this.QuickActionItem('🧘', '冥想放松', '#FAF5FF', '#9333EA')
         }
+        .onClick(() => this.openTrainingPage('冥想放松'))
       }
       .columnsTemplate('1fr 1fr')
+      .rowsTemplate('1fr 1fr')
       .rowsGap(12)
       .columnsGap(12)
       .width('100%')

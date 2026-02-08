@@ -1,0 +1,216 @@
+import { Constants } from '../constants/Constants';
+import { BreakpointType } from '../utils/BreakpointSystem';
+
+@CustomDialog
+export struct TrainingPage {
+  controller: CustomDialogController;
+  @StorageProp('currentBreakpoint') currentBreakpoint: BreakpointType = BreakpointType.SM;
+  
+  // Params
+  trainingType: string = '自由训练';
+  bgImage: ResourceStr = $r('app.media.paobu_phone'); // Default
+  
+  // State
+  @State duration: number = 0;
+  @State isPaused: boolean = false;
+  @State distance: number = 0.00;
+  @State calories: number = 0;
+  @State heartRate: number = 75;
+  @State countdown: number = 3;
+  @State isStarted: boolean = false;
+
+  timer: number = -1;
+  heartRateTimer: number = -1;
+
+  // Callbacks
+  onComplete: (duration: number, calories: number) => void = () => {}
+
+  aboutToAppear() {
+    // Determine background based on device and type (simplified logic)
+    // In real app, we might map trainingType to specific images
+    if (this.currentBreakpoint === BreakpointType.LG) {
+        // Tablet images
+        if (this.trainingType.includes('跑步')) this.bgImage = $r('app.media.paobu_tablet');
+        else if (this.trainingType.includes('骑行')) this.bgImage = $r('app.media.qixing_tablet');
+        else if (this.trainingType.includes('游泳')) this.bgImage = $r('app.media.youyong_tablet');
+        else if (this.trainingType.includes('冥想')) this.bgImage = $r('app.media.mingxiang_tablet');
+        else this.bgImage = $r('app.media.paobu_tablet'); // Fallback
+    } else {
+        // Phone images
+        if (this.trainingType.includes('跑步')) this.bgImage = $r('app.media.paobu_phone');
+        else if (this.trainingType.includes('骑行')) this.bgImage = $r('app.media.qixing_phone');
+        else if (this.trainingType.includes('游泳')) this.bgImage = $r('app.media.youyong_phone');
+        else if (this.trainingType.includes('冥想')) this.bgImage = $r('app.media.mingxiang_phone');
+        else this.bgImage = $r('app.media.paobu_phone'); // Fallback
+    }
+
+    this.startCountdown();
+  }
+
+  aboutToDisappear() {
+    this.stopTimer();
+  }
+
+  startCountdown() {
+    const interval = setInterval(() => {
+      this.countdown--;
+      if (this.countdown <= 0) {
+        clearInterval(interval);
+        this.isStarted = true;
+        this.startTimer();
+      }
+    }, 1000);
+  }
+
+  startTimer() {
+    this.timer = setInterval(() => {
+      if (!this.isPaused) {
+        this.duration++;
+        // Simulate metrics
+        this.distance += 0.003; // km per second
+        this.calories += 0.15; // kcal per second
+      }
+    }, 1000);
+
+    this.heartRateTimer = setInterval(() => {
+       if (!this.isPaused) {
+           // Random fluctuation around 120-150
+           this.heartRate = Math.floor(120 + Math.random() * 30);
+       }
+    }, 2000);
+  }
+
+  stopTimer() {
+    clearInterval(this.timer);
+    clearInterval(this.heartRateTimer);
+  }
+
+  togglePause() {
+    this.isPaused = !this.isPaused;
+  }
+
+  formatTime(seconds: number): string {
+    const m = Math.floor(seconds / 60);
+    const s = seconds % 60;
+    return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+  }
+
+  build() {
+    Stack() {
+      // Background Image
+      Image(this.bgImage)
+        .width('100%')
+        .height('100%')
+        .objectFit(ImageFit.Cover)
+
+      // Overlay
+      Column() {
+        if (!this.isStarted) {
+          // Countdown
+          Text(this.countdown.toString())
+            .fontSize(120)
+            .fontWeight(FontWeight.Bold)
+            .fontColor(Color.White)
+            .shadow({ radius: 10, color: 'rgba(0,0,0,0.5)', offsetY: 4 })
+        } else {
+          // Top Metrics Panel
+          Column() {
+             Row() {
+               Text(this.trainingType)
+                 .fontSize(20)
+                 .fontWeight(FontWeight.Bold)
+                 .fontColor(Color.White)
+               
+               Blank()
+               
+               // Battery/Time/Signal could go here
+             }
+             .width('100%')
+             .margin({ bottom: 20 })
+
+             Row() {
+               this.MetricItem('距离 (km)', this.distance.toFixed(2))
+               this.MetricItem('卡路里 (kcal)', Math.floor(this.calories).toString())
+               this.MetricItem('心率 (bpm)', this.heartRate.toString())
+             }
+             .width('100%')
+             .justifyContent(FlexAlign.SpaceAround)
+          }
+          .width('90%')
+          .padding(20)
+          .backgroundColor('rgba(0, 0, 0, 0.4)') // Semi-transparent black
+          .borderRadius(20)
+          .backdropBlur(10) // Blur effect
+          .margin({ top: 40 })
+
+          Blank()
+
+          // Center Timer
+          Text(this.formatTime(this.duration))
+            .fontSize(80)
+            .fontWeight(FontWeight.Bold)
+            .fontColor(Color.White)
+            .fontFamily('Monospace')
+            .shadow({ radius: 10, color: 'rgba(0,0,0,0.5)', offsetY: 4 })
+            .margin({ bottom: 40 })
+
+          Blank()
+
+          // Bottom Controls
+          Row() {
+            // Stop Button
+            Button() {
+               Text('⏹')
+                 .fontSize(30)
+                 .fontColor(Color.White)
+            }
+            .width(80)
+            .height(80)
+            .backgroundColor('#EF4444') // Red
+            .borderRadius(40)
+            .onClick(() => {
+               this.onComplete(Math.ceil(this.duration / 60), Math.floor(this.calories));
+               this.controller.close();
+            })
+
+            // Pause/Resume Button
+            Button() {
+               Text(this.isPaused ? '▶' : '⏸')
+                 .fontSize(30)
+                 .fontColor(Color.White)
+            }
+            .width(80)
+            .height(80)
+            .backgroundColor('#F59E0B') // Amber
+            .borderRadius(40)
+            .margin({ left: 40 })
+            .onClick(() => {
+               this.togglePause();
+            })
+          }
+          .margin({ bottom: 60 })
+        }
+      }
+      .width('100%')
+      .height('100%')
+    }
+    .width('100%')
+    .height('100%')
+  }
+
+  @Builder
+  MetricItem(label: string, value: string) {
+    Column() {
+      Text(value)
+        .fontSize(28)
+        .fontWeight(FontWeight.Bold)
+        .fontColor(Color.White)
+      
+      Text(label)
+        .fontSize(12)
+        .fontColor('rgba(255, 255, 255, 0.8)')
+        .margin({ top: 4 })
+    }
+    .alignItems(HorizontalAlign.Center)
+  }
+}

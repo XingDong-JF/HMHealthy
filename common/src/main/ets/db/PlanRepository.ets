@@ -7,6 +7,29 @@ export class PlanRepository {
   private static readonly TABLE_PLAN_RECORDS = 'plan_records';
 
   /**
+   * 根据标题获取对应图标
+   */
+  private static getIconForTitle(title: string): string {
+    if (title.includes('跑')) return '🏃';
+    if (title.includes('骑') || title.includes('车')) return '🚴';
+    if (title.includes('泳') || title.includes('水')) return '🏊';
+    if (title.includes('瑜伽') || title.includes('冥想') || title.includes('静')) return '🧘';
+    if (title.includes('力') || title.includes('肌') || title.includes('举') || title.includes('铁')) return '💪';
+    if (title.includes('走') || title.includes('步') || title.includes('散')) return '🚶';
+    if (title.includes('球')) return '🏀';
+    if (title.includes('操') || title.includes('舞')) return '🤸';
+    if (title.includes('拳') || title.includes('击')) return '🥊';
+    
+    // 随机回退：根据标题哈希值选择，确保同一标题图标固定
+    const icons = ['🏃', '🚴', '🏊', '🧘', '💪', '🚶', '🤸', '🏋️', '⛹️', '🤺', '🧗', '🚣'];
+    let sum = 0;
+    for (let i = 0; i < title.length; i++) {
+      sum += title.charCodeAt(i);
+    }
+    return icons[sum % icons.length];
+  }
+
+  /**
    * 初始化数据
    */
   static async initData(): Promise<void> {
@@ -28,6 +51,31 @@ export class PlanRepository {
       defaultPlan.gradientColors = ['#F97316', '#EF4444'];
       
       await PlanRepository.joinPlan(defaultPlan);
+
+      // Add "Today's Plans" mock data as initial active plans
+      const morningRun = new PlanData();
+      morningRun.title = '晨跑 5公里';
+      morningRun.description = '06:30 - 07:00';
+      morningRun.totalWeeks = 1;
+      morningRun.icon = '🏃';
+      morningRun.gradientColors = ['#14B8A6', '#10B981'];
+      await PlanRepository.joinPlan(morningRun, PlanStatus.IN_PROGRESS);
+
+      const strength = new PlanData();
+      strength.title = '力量训练';
+      strength.description = '18:00 - 19:00';
+      strength.totalWeeks = 4;
+      strength.icon = '💪';
+      strength.gradientColors = ['#F59E0B', '#FBBF24'];
+      await PlanRepository.joinPlan(strength, PlanStatus.IN_PROGRESS);
+
+      const yoga = new PlanData();
+      yoga.title = '瑜伽放松';
+      yoga.description = '21:00 - 21:30';
+      yoga.totalWeeks = 2;
+      yoga.icon = '🧘';
+      yoga.gradientColors = ['#A855F7', '#EC4899'];
+      await PlanRepository.joinPlan(yoga, PlanStatus.IN_PROGRESS);
 
       // 预置一些历史计划 (Optimization 2)
       console.info('Initializing history plans...');
@@ -85,10 +133,22 @@ export class PlanRepository {
       plan.status = statusVal === 1 ? PlanStatus.IN_PROGRESS : 
                    statusVal === 2 ? PlanStatus.COMPLETED : PlanStatus.NOT_STARTED;
 
+      // 动态获取图标
+      plan.icon = PlanRepository.getIconForTitle(plan.title);
+
       // 简单模拟 duration 字符串
       plan.duration = `${plan.totalWeeks}周`;
-      // 简单模拟 nextWorkout
-      plan.nextWorkout = '今日训练待完成'; 
+      
+      // 检查今日是否已打卡
+      const todayStart = new Date().setHours(0,0,0,0);
+      const recordPredicates = new relationalStore.RdbPredicates(PlanRepository.TABLE_PLAN_RECORDS);
+      recordPredicates.equalTo('planId', plan.id);
+      recordPredicates.greaterThanOrEqualTo('date', todayStart);
+      const recordSet = await store.query(recordPredicates);
+      const isTodayDone = recordSet.rowCount > 0;
+      recordSet.close();
+
+      plan.nextWorkout = isTodayDone ? '今日训练已完成' : '今日训练待完成'; 
 
       plans.push(plan);
     }
@@ -210,6 +270,8 @@ export class PlanRepository {
       const statusVal = resultSet.getLong(resultSet.getColumnIndex('status'));
       plan.status = statusVal === 1 ? PlanStatus.IN_PROGRESS : 
                    statusVal === 2 ? PlanStatus.COMPLETED : PlanStatus.NOT_STARTED;
+      
+      plan.icon = PlanRepository.getIconForTitle(plan.title);
 
       resultSet.close();
       return plan;
@@ -295,5 +357,39 @@ export class PlanRepository {
       console.info(`Plan data changed from devices: ${devices}`);
       callback();
     });
+  }
+
+  /**
+   * 获取今日计划（未完成）
+   */
+  static async getTodayPlans(): Promise<PlanItem[]> {
+    const store = RdbManager.getInstance().getStore();
+    if (!store) return [];
+
+    // 1. 获取所有进行中的计划
+    const activePlans = await PlanRepository.getUserPlans(PlanStatus.IN_PROGRESS);
+    const todayPlans: PlanItem[] = [];
+    const todayStart = new Date().setHours(0,0,0,0);
+
+    for (const plan of activePlans) {
+        // 2. 检查今日是否已打卡
+        const predicates = new relationalStore.RdbPredicates(PlanRepository.TABLE_PLAN_RECORDS);
+        predicates.equalTo('planId', plan.id);
+        predicates.greaterThanOrEqualTo('date', todayStart);
+        
+        const resultSet = await store.query(predicates);
+        const hasClockedIn = resultSet.rowCount > 0;
+        resultSet.close();
+
+        // 添加到今日待办 (包括已完成，方便展示)
+        todayPlans.push(new PlanItem(
+            plan.id, 
+            plan.title, 
+            hasClockedIn ? '已完成' : '全天可做', 
+            plan.icon || PlanRepository.getIconForTitle(plan.title), 
+            hasClockedIn ? PlanStatus.COMPLETED : PlanStatus.NOT_STARTED
+        ));
+    }
+    return todayPlans;
   }
 }

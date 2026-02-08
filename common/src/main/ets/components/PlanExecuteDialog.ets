@@ -25,6 +25,7 @@ export struct PlanExecuteDialog {
   private timerId: number = -1
 
   onConfirm: (duration: number, calories: number, mood: number) => void = () => {}
+  onStartImmersive: () => void = () => {}
 
   aboutToDisappear() {
     if (this.timerId !== -1) {
@@ -176,7 +177,7 @@ export struct PlanExecuteDialog {
   RecordView() {
     Column() {
       // 标题
-      Text('完成今日训练')
+      Text('准备训练')
         .fontSize(20)
         .fontWeight(FontWeight.Bold)
         .fontColor('#1F2937')
@@ -203,8 +204,7 @@ export struct PlanExecuteDialog {
       .padding(16)
       .backgroundColor('#F9FAFB')
       .borderRadius(Constants.RADIUS_MD)
-      .alignItems(HorizontalAlign.Start)
-      .margin({ top: 24 })
+      .margin({ top: 20 })
 
       // 快速开始按钮
       Button() {
@@ -212,7 +212,7 @@ export struct PlanExecuteDialog {
           Text('⏱️')
             .fontSize(20)
             .margin({ right: 8 })
-          Text('开始计时训练')
+          Text('开始沉浸式训练')
             .fontSize(16)
             .fontWeight(FontWeight.Medium)
             .fontColor(Color.White)
@@ -223,7 +223,8 @@ export struct PlanExecuteDialog {
       .backgroundColor('#3B82F6')
       .margin({ top: 16 })
       .onClick(() => {
-        this.startTimer()
+        this.onStartImmersive()
+        this.controller.close()
       })
 
       // 数据输入
@@ -314,10 +315,8 @@ export struct PlanExecuteDialog {
       .width('100%')
       .margin({ top: 32, bottom: 24 })
     }
-    .width(this.currentBreakpoint === BreakpointType.LG ? 400 : '100%')
-    .padding({ left: 24, right: 24 })
-    .backgroundColor(Color.White)
-    .borderRadius(Constants.RADIUS_LG)
+    .width('100%')
+    .alignItems(HorizontalAlign.Center)
   }
 
   @Builder
@@ -338,6 +337,6 @@ export struct PlanExecuteDialog {
     })
     .padding(8)
     .borderRadius(8)
-    .backgroundColor(this.mood === value ? '#F0FDFA' : Color.Transparent)
+    .backgroundColor(this.mood === value ? '#F0FDFA' : 'transparent')
   }
 }

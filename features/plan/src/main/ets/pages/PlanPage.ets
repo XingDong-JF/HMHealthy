@@ -13,6 +13,7 @@ import {
   PlanDetailDialog,
   PlanCreateDialog,
   AiChatDialog,
+  TrainingPage,
   PlanStatus,
   PlanRepository,
   TodayGoalData
@@ -35,6 +36,7 @@ export struct PlanPage {
   detailDialogController: CustomDialogController | null = null
   createDialogController: CustomDialogController | null = null
   aiDialogController: CustomDialogController | null = null
+  trainingDialogController: CustomDialogController | null = null
 
   async aboutToAppear() {
     await this.refreshData()
@@ -79,7 +81,7 @@ export struct PlanPage {
     ]
   }
 
-  // 显示打卡弹窗
+  // 显示打卡弹窗 (Immersive Training Page)
   showExecuteDialog(plan: PlanData): void {
     this.executeDialogController = new CustomDialogController({
       builder: PlanExecuteDialog({
@@ -89,6 +91,25 @@ export struct PlanPage {
           await PlanRepository.clockIn(plan.id, duration, calories, mood)
           await this.refreshData()
           promptAction.showToast({ message: '打卡成功！离目标又近了一步 🎉' })
+        },
+        onStartImmersive: () => {
+          // Open Immersive Training Page
+          this.trainingDialogController = new CustomDialogController({
+            builder: TrainingPage({
+              trainingType: plan.title,
+              onComplete: async (duration, calories) => {
+                // Auto clock-in after immersive training
+                await PlanRepository.clockIn(plan.id, duration, calories, 5) // Default mood 5 for immersive
+                await this.refreshData()
+                promptAction.showToast({ message: '沉浸式训练完成！已自动打卡 🎉' })
+              }
+            }),
+            alignment: DialogAlignment.Center,
+            customStyle: true,
+            autoCancel: false,
+            isModal: true
+          })
+          this.trainingDialogController.open()
         }
       }),
       alignment: this.currentBreakpoint === BreakpointType.LG ? DialogAlignment.Center : DialogAlignment.Bottom,

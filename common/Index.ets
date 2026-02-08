@@ -35,6 +35,7 @@ export { PostPublishDialog } from './src/main/ets/components/PostPublishDialog';
 export { HotTopicDialog } from './src/main/ets/components/HotTopicDialog';
 export { ActivityRings } from './src/main/ets/components/ActivityRings';
 export { WeeklyReportDialog } from './src/main/ets/components/WeeklyReportDialog';
+export { TrainingPage } from './src/main/ets/components/TrainingPage';
 
 // 工具类导出
 export { PermissionUtil } from './src/main/ets/utils/PermissionUtil';

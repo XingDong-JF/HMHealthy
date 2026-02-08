@@ -232,20 +232,20 @@ export struct PlanCard {
 
       // 下一个训练
       Column() {
-        Text('下一个训练')
+        Text(this.plan.nextWorkout === '今日训练已完成' ? '今日状态' : '下一个训练')
         .fontSize(12)
         .fontColor('#9CA3AF')
 
         Text(this.plan.nextWorkout)
           .fontSize(14)
           .fontWeight(FontWeight.Medium)
-          .fontColor('#374151')
+          .fontColor(this.plan.nextWorkout === '今日训练已完成' ? '#10B981' : '#374151')
           .margin({ top: 4 })
       }
       .width('100%')
       .alignItems(HorizontalAlign.Start)
       .padding(12)
-      .backgroundColor('#F9FAFB')
+      .backgroundColor(this.plan.nextWorkout === '今日训练已完成' ? '#ECFDF5' : '#F9FAFB')
       .borderRadius(Constants.RADIUS_MD)
       .margin({ top: 16 })
 
