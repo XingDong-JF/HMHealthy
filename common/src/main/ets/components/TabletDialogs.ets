@@ -57,33 +57,37 @@ export struct RecentAchievementDialog {
       }
       .width('100%').padding(16).border({ width: { bottom: 1 }, color: '#F3F4F6' })
 
-      Column() {
-        Stack({ alignContent: Alignment.Center }) {
-          Circle().width(120).height(120).fill('#FEF3C7')
-          Text('🏆').fontSize(60)
-        }
-        .margin({ top: 20 })
+      Scroll() {
+        Column() {
+          Stack({ alignContent: Alignment.Center }) {
+            Circle().width(120).height(120).fill('#FEF3C7')
+            Text('🏆').fontSize(60)
+          }
 
-        Text('连续运动7天').fontSize(24).fontWeight(FontWeight.Bold).margin({ top: 24 }).fontColor('#1F2937')
-        
-        Row() {
-          Text('📅 达成时间: 2023-10-25').fontSize(14).fontColor('#6B7280')
+          Text('连续运动7天').fontSize(24).fontWeight(FontWeight.Bold).margin({ top: 24 }).fontColor('#1F2937')
+          
+          Row() {
+            Text('📅 达成时间: 2023-10-25').fontSize(14).fontColor('#6B7280')
+          }
+          .margin({ top: 12 })
+          
+          Text('坚持就是胜利！继续保持！').fontSize(16).fontColor('#14B8A6').margin({ top: 8 })
+          
+          Button('分享成就')
+            .backgroundColor('#14B8A6')
+            .fontColor(Color.White)
+            .margin({ top: 20 })
+            .width('70%')
+            .height(45)
+            .onClick(() => {
+              promptAction.showToast({ message: '已复制分享链接', duration: 2000 });
+            })
         }
-        .margin({ top: 12 })
-        
-        Text('坚持就是胜利！继续保持！').fontSize(16).fontColor('#14B8A6').margin({ top: 8 })
-        
-        Button('分享成就')
-          .backgroundColor('#14B8A6')
-          .fontColor(Color.White)
-          .margin({ top: 40 })
-          .width('70%')
-          .height(45)
-          .onClick(() => {
-            promptAction.showToast({ message: '已复制分享链接', duration: 2000 });
-          })
+        .width('100%').padding(20).alignItems(HorizontalAlign.Center)
       }
-      .width('100%').padding(20).alignItems(HorizontalAlign.Center)
+      .layoutWeight(1)
+      .width('100%')
+      .scrollBar(BarState.Off)
     }
     .width(this.currentBreakpoint === BreakpointType.LG ? 400 : '100%')
     .height(this.currentBreakpoint === BreakpointType.LG ? 400 : '100%')
