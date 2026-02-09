@@ -1,16 +1,37 @@
 import { RdbManager } from './RdbManager';
-import { PostData, Comment } from '../model/SocialData';
+import { PostData, Comment, FollowedUser } from '../model/SocialData';
 import relationalStore from '@ohos.data.relationalStore';
 
 export class SocialRepository {
   private static readonly TABLE_POSTS = 'posts';
   private static readonly TABLE_COMMENTS = 'comments';
+  private static readonly TABLE_FOLLOWING = 'following';
 
   static async initData(): Promise<void> {
     const store = RdbManager.getInstance().getStore();
     if (!store) return;
+    
+    // 检查并初始化默认关注数据
+    const predicatesFollowing = new relationalStore.RdbPredicates(SocialRepository.TABLE_FOLLOWING);
+    const resultSetFollowing = await store.query(predicatesFollowing);
+    const countFollowing = resultSetFollowing.rowCount;
+    resultSetFollowing.close();
 
-    // Check if empty
+    if (countFollowing === 0) {
+      console.info('Initializing default following data...');
+      const defaultFollowed = [
+        new FollowedUser('u1', '晨跑小队长', '🏃‍♂️', '每天五公里，健康你我他'),
+        new FollowedUser('u2', '瑜伽安娜', '🧘‍♀️', '身心合一，专注当下'),
+        new FollowedUser('u3', '力量训练营', '💪', '增肌减脂，科学训练'),
+        new FollowedUser('u4', '健康饮食指南', '🥗', '吃出健康，吃出好身材')
+      ];
+      
+      for (const user of defaultFollowed) {
+        await SocialRepository.followUser(user);
+      }
+    }
+
+    // Check if posts empty
     const predicates = new relationalStore.RdbPredicates(SocialRepository.TABLE_POSTS);
     const resultSet = await store.query(predicates);
     const count = resultSet.rowCount;
@@ -91,6 +112,112 @@ export class SocialRepository {
     }
     resultSet.close();
     return posts;
+  }
+
+  static async getBookmarkedPosts(): Promise<PostData[]> {
+    const store = RdbManager.getInstance().getStore();
+    if (!store) return [];
+
+    const predicates = new relationalStore.RdbPredicates(SocialRepository.TABLE_POSTS);
+    predicates.equalTo('isBookmarked', 1);
+    predicates.orderByDesc('id');
+
+    const resultSet = await store.query(predicates);
+    const posts: PostData[] = [];
+
+    while (resultSet.goToNextRow()) {
+      const post = new PostData();
+      post.id = resultSet.getString(resultSet.getColumnIndex('id'));
+      post.content = resultSet.getString(resultSet.getColumnIndex('content'));
+      
+      const imagesStr = resultSet.getString(resultSet.getColumnIndex('images'));
+      post.images = imagesStr ? JSON.parse(imagesStr) : [];
+      
+      post.time = resultSet.getString(resultSet.getColumnIndex('time'));
+      post.name = resultSet.getString(resultSet.getColumnIndex('userName'));
+      post.avatar = resultSet.getString(resultSet.getColumnIndex('userAvatar'));
+      post.likes = resultSet.getLong(resultSet.getColumnIndex('likes'));
+      post.comments = resultSet.getLong(resultSet.getColumnIndex('comments'));
+      post.shares = resultSet.getLong(resultSet.getColumnIndex('shares'));
+      post.isLiked = resultSet.getLong(resultSet.getColumnIndex('isLiked')) === 1;
+      post.isBookmarked = true;
+
+      const topicsStr = resultSet.getString(resultSet.getColumnIndex('topics'));
+      post.topics = topicsStr ? JSON.parse(topicsStr) : [];
+      
+      post.verified = false;
+      
+      posts.push(post);
+    }
+    resultSet.close();
+    return posts;
+  }
+
+  static async getFollowedUsers(): Promise<FollowedUser[]> {
+    const store = RdbManager.getInstance().getStore();
+    if (!store) return [];
+
+    const predicates = new relationalStore.RdbPredicates(SocialRepository.TABLE_FOLLOWING);
+    const resultSet = await store.query(predicates);
+    const users: FollowedUser[] = [];
+
+    while (resultSet.goToNextRow()) {
+      const id = resultSet.getString(resultSet.getColumnIndex('id'));
+      const name = resultSet.getString(resultSet.getColumnIndex('name'));
+      const avatar = resultSet.getString(resultSet.getColumnIndex('avatar'));
+      const bio = resultSet.getString(resultSet.getColumnIndex('bio'));
+      users.push(new FollowedUser(id, name, avatar, bio));
+    }
+    resultSet.close();
+    return users;
+  }
+
+  static async followUser(user: FollowedUser): Promise<void> {
+    const store = RdbManager.getInstance().getStore();
+    if (!store) return;
+
+    const valueBucket: relationalStore.ValuesBucket = {
+      id: user.id,
+      name: user.name,
+      avatar: user.avatar,
+      bio: user.bio
+    };
+    
+    // 使用 insert，如果主键冲突可能会报错，视具体需求可改为 replace
+    // 这里简单处理：先查询是否存在，不存在则插入
+    const predicates = new relationalStore.RdbPredicates(SocialRepository.TABLE_FOLLOWING);
+    predicates.equalTo('id', user.id);
+    const resultSet = await store.query(predicates);
+    if (resultSet.rowCount === 0) {
+      await store.insert(SocialRepository.TABLE_FOLLOWING, valueBucket);
+    }
+    resultSet.close();
+  }
+
+  static async unfollowUser(userId: string): Promise<void> {
+    const store = RdbManager.getInstance().getStore();
+    if (!store) return;
+
+    const predicates = new relationalStore.RdbPredicates(SocialRepository.TABLE_FOLLOWING);
+    predicates.equalTo('id', userId);
+    await store.delete(predicates);
+  }
+
+  static async isFollowing(userId: string): Promise<boolean> {
+    const store = RdbManager.getInstance().getStore();
+    if (!store) return false;
+
+    const predicates = new relationalStore.RdbPredicates(SocialRepository.TABLE_FOLLOWING);
+    predicates.equalTo('id', userId);
+    const resultSet = await store.query(predicates);
+    const exists = resultSet.rowCount > 0;
+    resultSet.close();
+    return exists;
+  }
+
+  static async getFollowingCount(): Promise<number> {
+    const users = await SocialRepository.getFollowedUsers();
+    return users.length;
   }
 
   static async addPost(post: PostData): Promise<void> {

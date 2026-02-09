@@ -34,6 +34,7 @@ export struct HomePage {
   
   @State todayPlans: PlanItem[] = []
   @State homePosts: PostData[] = []
+  @State todayProgress: number = 0
 
   @Link currentTab: string
   
@@ -53,12 +54,16 @@ export struct HomePage {
 
   async refreshTodayPlans() {
     this.todayPlans = await PlanRepository.getTodayPlans();
+    this.calculateProgress();
   }
 
-  get todayProgress(): number {
-    if (this.todayPlans.length === 0) return 0;
-    const completed = this.todayPlans.filter(p => p.status === PlanStatus.COMPLETED).length;
-    return Math.round((completed / this.todayPlans.length) * 100);
+  calculateProgress() {
+    if (this.todayPlans.length === 0) {
+      this.todayProgress = 0;
+    } else {
+      const completed = this.todayPlans.filter(p => p.status === PlanStatus.COMPLETED).length;
+      this.todayProgress = Math.round((completed / this.todayPlans.length) * 100);
+    }
   }
 
   async checkAndGenerateSuggestion() {
@@ -649,22 +654,22 @@ export struct HomePage {
         .fontColor('#4B5563')
         .lineHeight(22)
         .margin({ top: 8 })
-        .maxLines(2)
+        .maxLines(4)
         .textOverflow({ overflow: TextOverflow.Ellipsis })
 
       // 图片（仅手机端首条显示）
       if (showImage && post.images.length > 0 && !(this.currentBreakpoint === BreakpointType.LG)) {
         Stack({ alignContent: Alignment.Center }) {
-          Text(post.images[0])
-            .fontSize(48)
+          Image(post.images[0])
+            .width('100%')
+            .height('100%')
+            .objectFit(ImageFit.Cover)
+            .borderRadius(Constants.RADIUS_MD)
         }
         .width('100%')
-        .height(120)
+        .height(180)
         .borderRadius(Constants.RADIUS_MD)
-        .linearGradient({
-          direction: GradientDirection.Right,
-          colors: [['#D1FAE5', 0], ['#A7F3D0', 1]]
-        })
+        .backgroundColor('#F3F4F6')
         .margin({ top: 8 })
       }
 

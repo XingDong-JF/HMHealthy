@@ -14,7 +14,7 @@ export { HealthData, HeartRateData, SleepData, StepData } from './src/main/ets/m
 export { PlanData, PlanItem, PlanStatus, HistoryPlan, TodayGoalData } from './src/main/ets/model/PlanData'
 export { PlanRepository } from './src/main/ets/db/PlanRepository'
 export { UserData, UserStats, Achievement, MembershipInfo, MenuItemModel } from './src/main/ets/model/UserData'
-export { PostData, Comment, TrendingTopicModel, RecommendUserModel, HotSearchModel } from './src/main/ets/model/SocialData'
+export { PostData, Comment, TrendingTopicModel, RecommendUserModel, HotSearchModel, FollowedUser } from './src/main/ets/model/SocialData'
 export { WeatherData, WeatherCondition, AirQualityEnum } from './src/main/ets/model/WeatherData'
 
 // 组件导出
@@ -36,6 +36,9 @@ export { HotTopicDialog } from './src/main/ets/components/HotTopicDialog';
 export { ActivityRings } from './src/main/ets/components/ActivityRings';
 export { WeeklyReportDialog } from './src/main/ets/components/WeeklyReportDialog';
 export { TrainingPage } from './src/main/ets/components/TrainingPage';
+export { MyDataDialog, MyGoalsDialog, ExerciseRecordsDialog, MyFollowingDialog, MyFavoritesDialog } from './src/main/ets/components/ProfileDetailDialogs';
+export { DeviceDialog, NotificationDialog, AchievementDialog, PrivacySettingsDialog, HelpFeedbackDialog, AboutUsDialog } from './src/main/ets/components/StaticDialogs';
+export { ThemeDialog, RecentAchievementDialog } from './src/main/ets/components/TabletDialogs';
 
 // 工具类导出
 export { PermissionUtil } from './src/main/ets/utils/PermissionUtil';

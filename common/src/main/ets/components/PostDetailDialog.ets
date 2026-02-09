@@ -13,6 +13,11 @@ export struct PostDetailDialog {
 
   build() {
     Column() {
+      // Safe Area Spacer for Phone
+      if (this.currentBreakpoint !== BreakpointType.LG) {
+        Blank().height(38)
+      }
+
       // 顶部标题栏
       Row() {
         Row() {

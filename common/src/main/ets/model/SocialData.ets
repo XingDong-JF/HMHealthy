@@ -24,6 +24,24 @@ export class Comment {
 }
 
 /**
+ * 关注用户
+ */
+@Observed
+export class FollowedUser {
+  id: string = ''
+  name: string = ''
+  avatar: string = ''
+  bio: string = ''
+
+  constructor(id: string, name: string, avatar: string, bio: string) {
+    this.id = id
+    this.name = name
+    this.avatar = avatar
+    this.bio = bio
+  }
+}
+
+/**
  * 帖子数据
  */
 @Observed

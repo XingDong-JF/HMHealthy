@@ -105,6 +105,9 @@ export struct TrainingPage {
 
       // Overlay
       Column() {
+        // Safe Area Spacer
+        Blank().height(38)
+
         if (!this.isStarted) {
           // Countdown
           Text(this.countdown.toString())

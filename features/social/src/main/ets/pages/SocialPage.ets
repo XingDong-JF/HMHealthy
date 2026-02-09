@@ -15,7 +15,8 @@ import {
   DistributedObjectUtil,
   DistributedFileUtil,
   RdbManager,
-  SocialRepository
+  SocialRepository,
+  FollowedUser
 } from '@ohos/common'
 import { promptAction } from '@kit.ArkUI'
 
@@ -72,6 +73,27 @@ export struct SocialPage {
     // 6. 检查是否需要跳转到详情 (初始化时也检查一次)
     if (this.jumpToPostId) {
       this.handleJumpToPost(this.jumpToPostId);
+    }
+
+    // 7. 初始化推荐关注状态
+    this.refreshRecommendStatus();
+  }
+
+  async refreshRecommendStatus() {
+    for (let i = 0; i < this.recommendUsers.length; i++) {
+      const user = this.recommendUsers[i];
+      const isFollowing = await SocialRepository.isFollowing(user.id);
+      if (user.isFollowing !== isFollowing) {
+        // 更新状态
+        this.recommendUsers[i] = new LocalRecommendUser(
+          user.id,
+          user.avatarIcon,
+          user.userName,
+          user.followersCount,
+          user.bio,
+          isFollowing
+        );
+      }
     }
   }
 
@@ -247,9 +269,10 @@ export struct SocialPage {
   ]
 
   @State recommendUsers: LocalRecommendUser[] = [
-    new LocalRecommendUser('🏋️', '力量训练师', '12.5万'),
-    new LocalRecommendUser('🏃‍♀️', '马拉松达人', '8.3万'),
-    new LocalRecommendUser('🥗', '健康饮食家', '6.1万')
+    new LocalRecommendUser('u1', '🏃‍♂️', '晨跑小队长', '12.5万', '每天五公里，健康你我他'),
+    new LocalRecommendUser('u2', '🧘‍♀️', '瑜伽安娜', '8.3万', '身心合一，专注当下'),
+    new LocalRecommendUser('u3', '💪', '力量训练营', '6.1万', '增肌减脂，科学训练'),
+    new LocalRecommendUser('u4', '🥗', '健康饮食指南', '5.5万', '吃出健康，吃出好身材')
   ]
 
   build() {
@@ -607,21 +630,29 @@ export struct SocialPage {
                   color: user.isFollowing ? '#D1D5DB' : '#14B8A6'
                 })
                 .borderRadius(Constants.RADIUS_FULL)
-                .onClick(() => {
+                .onClick(async () => {
                   const index = this.recommendUsers.indexOf(user)
                   if (index !== -1) {
                     const newState = !user.isFollowing
+                    
+                    // 数据库操作
+                    if (newState) {
+                      await SocialRepository.followUser(new FollowedUser(user.id, user.userName, user.avatarIcon, user.bio));
+                      promptAction.showToast({ message: '已关注' })
+                    } else {
+                      await SocialRepository.unfollowUser(user.id);
+                      promptAction.showToast({ message: '已取消关注' })
+                    }
+
+                    // 更新本地状态
                     this.recommendUsers[index] = new LocalRecommendUser(
+                      user.id,
                       user.avatarIcon,
                       user.userName,
                       user.followersCount,
+                      user.bio,
                       newState
                     )
-                    if (newState) {
-                      promptAction.showToast({ message: '已关注' })
-                    } else {
-                      promptAction.showToast({ message: '已取消关注' })
-                    }
                   }
                 })
             }
@@ -709,15 +740,19 @@ class LocalTrendingTopic {
 }
 
 class LocalRecommendUser {
+  id: string = ''
   avatarIcon: string = ''
   userName: string = ''
   followersCount: string = ''
+  bio: string = ''
   isFollowing: boolean = false
 
-  constructor(avatarIcon: string, userName: string, followersCount: string, isFollowing: boolean = false) {
+  constructor(id: string, avatarIcon: string, userName: string, followersCount: string, bio: string, isFollowing: boolean = false) {
+    this.id = id
     this.avatarIcon = avatarIcon
     this.userName = userName
     this.followersCount = followersCount
+    this.bio = bio
     this.isFollowing = isFollowing
   }
 }

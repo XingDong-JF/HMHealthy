@@ -114,12 +114,23 @@ export class RdbManager {
       )
     `;
 
+    // 关注用户表
+    const createFollowingTable = `
+      CREATE TABLE IF NOT EXISTS following (
+        id TEXT PRIMARY KEY,
+        name TEXT,
+        avatar TEXT,
+        bio TEXT
+      )
+    `;
+
     try {
       this.rdbStore.executeSql(createPostsTable);
       this.rdbStore.executeSql(createCommentsTable);
       this.rdbStore.executeSql(createPlansTable);
       this.rdbStore.executeSql(createPlanRecordsTable);
       this.rdbStore.executeSql(createChatHistoryTable);
+      this.rdbStore.executeSql(createFollowingTable);
       
       // 尝试添加新字段 (用于兼容旧版本 DB)
       try {

@@ -20,6 +20,11 @@ export struct PostPublishDialog {
 
   build() {
     Column() {
+      // Safe Area Spacer for Phone
+      if (this.currentBreakpoint !== BreakpointType.LG) {
+        Blank().height(38)
+      }
+
       // 顶部操作栏
       Row() {
         Text('取消')

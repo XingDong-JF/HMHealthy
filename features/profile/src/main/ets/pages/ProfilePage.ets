@@ -7,14 +7,41 @@ import {
   BreakpointType,
   UserData,
   ActivityRings,
-  WeeklyReportDialog
+  WeeklyReportDialog,
+  MyDataDialog,
+  MyGoalsDialog,
+  ExerciseRecordsDialog,
+  DeviceDialog,
+  NotificationDialog,
+  AchievementDialog,
+  ThemeDialog,
+  RecentAchievementDialog,
+  MyFollowingDialog,
+  MyFavoritesDialog,
+  PrivacySettingsDialog,
+  HelpFeedbackDialog,
+  AboutUsDialog,
+  PlanRepository,
+  SocialRepository
 } from '@ohos/common'
 
 @Component
 export struct ProfilePage {
   @StorageProp('currentBreakpoint') currentBreakpoint: BreakpointType = BreakpointType.SM
   @State userData: UserData = new UserData()
+  @State activePlanCount: number = 0
+  @State followingCount: number = 0
 
+  async aboutToAppear() {
+    this.activePlanCount = await PlanRepository.getActivePlanCount()
+    this.followingCount = await SocialRepository.getFollowingCount()
+    
+    // Update menu badges
+    this.menuItems1[1].badgeText = `${this.activePlanCount}个进行中`
+    this.menuItems2[2].badgeText = `${this.followingCount}人`
+  }
+
+  // Controllers
   private weeklyReportDialogController: CustomDialogController = new CustomDialogController({
     builder: WeeklyReportDialog(),
     customStyle: true,
@@ -22,25 +49,116 @@ export struct ProfilePage {
     autoCancel: true
   })
 
+  private myDataDialogController: CustomDialogController = new CustomDialogController({
+    builder: MyDataDialog({ userData: $userData }),
+    customStyle: true,
+    alignment: this.currentBreakpoint === BreakpointType.LG ? DialogAlignment.Center : DialogAlignment.Bottom,
+    autoCancel: true
+  })
+
+  private myGoalsDialogController: CustomDialogController = new CustomDialogController({
+    builder: MyGoalsDialog(),
+    customStyle: true,
+    alignment: this.currentBreakpoint === BreakpointType.LG ? DialogAlignment.Center : DialogAlignment.Bottom,
+    autoCancel: true
+  })
+
+  private exerciseRecordsDialogController: CustomDialogController = new CustomDialogController({
+    builder: ExerciseRecordsDialog(),
+    customStyle: true,
+    alignment: this.currentBreakpoint === BreakpointType.LG ? DialogAlignment.Center : DialogAlignment.Bottom,
+    autoCancel: true
+  })
+
+  private deviceDialogController: CustomDialogController = new CustomDialogController({
+    builder: DeviceDialog(),
+    customStyle: true,
+    alignment: this.currentBreakpoint === BreakpointType.LG ? DialogAlignment.Center : DialogAlignment.Bottom,
+    autoCancel: true
+  })
+
+  private notificationDialogController: CustomDialogController = new CustomDialogController({
+    builder: NotificationDialog(),
+    customStyle: true,
+    alignment: this.currentBreakpoint === BreakpointType.LG ? DialogAlignment.Center : DialogAlignment.Bottom,
+    autoCancel: true
+  })
+
+  private achievementDialogController: CustomDialogController = new CustomDialogController({
+    builder: AchievementDialog(),
+    customStyle: true,
+    alignment: this.currentBreakpoint === BreakpointType.LG ? DialogAlignment.Center : DialogAlignment.Bottom,
+    autoCancel: true
+  })
+
+  private themeDialogController: CustomDialogController = new CustomDialogController({
+    builder: ThemeDialog(),
+    customStyle: true,
+    alignment: DialogAlignment.Center,
+    autoCancel: true
+  })
+
+  private recentAchievementDialogController: CustomDialogController = new CustomDialogController({
+    builder: RecentAchievementDialog(),
+    customStyle: true,
+    alignment: DialogAlignment.Center,
+    autoCancel: true
+  })
+
+  private myFollowingDialogController: CustomDialogController = new CustomDialogController({
+    builder: MyFollowingDialog(),
+    customStyle: true,
+    alignment: this.currentBreakpoint === BreakpointType.LG ? DialogAlignment.Center : DialogAlignment.Bottom,
+    autoCancel: true
+  })
+
+  private myFavoritesDialogController: CustomDialogController = new CustomDialogController({
+    builder: MyFavoritesDialog(),
+    customStyle: true,
+    alignment: this.currentBreakpoint === BreakpointType.LG ? DialogAlignment.Center : DialogAlignment.Bottom,
+    autoCancel: true
+  })
+
+  private privacySettingsDialogController: CustomDialogController = new CustomDialogController({
+    builder: PrivacySettingsDialog(),
+    customStyle: true,
+    alignment: this.currentBreakpoint === BreakpointType.LG ? DialogAlignment.Center : DialogAlignment.Bottom,
+    autoCancel: true
+  })
+
+  private helpFeedbackDialogController: CustomDialogController = new CustomDialogController({
+    builder: HelpFeedbackDialog(),
+    customStyle: true,
+    alignment: this.currentBreakpoint === BreakpointType.LG ? DialogAlignment.Center : DialogAlignment.Bottom,
+    autoCancel: true
+  })
+
+  private aboutUsDialogController: CustomDialogController = new CustomDialogController({
+    builder: AboutUsDialog(),
+    customStyle: true,
+    alignment: this.currentBreakpoint === BreakpointType.LG ? DialogAlignment.Center : DialogAlignment.Bottom,
+    autoCancel: true
+  })
+
   private menuItems1: LocalMenuItemData[] = [
-    new LocalMenuItemData('📊', '我的数据', ''),
-    new LocalMenuItemData('🎯', '我的目标', '2个进行中'),
-    new LocalMenuItemData('🏆', '成就勋章', '新获得3枚'),
-    new LocalMenuItemData('📝', '运动记录', '')
+    new LocalMenuItemData('📊', '我的数据', '', (): void => this.myDataDialogController.open()),
+    new LocalMenuItemData('🎯', '我的目标', '2个进行中', (): void => this.myGoalsDialogController.open()),
+    new LocalMenuItemData('🏆', '成就勋章', '新获得3枚', (): void => this.achievementDialogController.open()),
+    new LocalMenuItemData('📝', '运动记录', '', (): void => this.exerciseRecordsDialogController.open())
   ]
 
   private menuItems2: LocalMenuItemData[] = [
-    new LocalMenuItemData('⌚', '设备管理', '已连接2台'),
-    new LocalMenuItemData('🔔', '消息通知', '12条未读'),
-    new LocalMenuItemData('👥', '我的关注', '56人'),
-    new LocalMenuItemData('⭐', '收藏内容', '')
+    new LocalMenuItemData('⌚', '设备管理', '已连接2台', (): void => this.deviceDialogController.open()),
+    new LocalMenuItemData('🔔', '消息通知', '12条未读', (): void => this.notificationDialogController.open()),
+    new LocalMenuItemData('👥', '我的关注', '56人', (): void => this.myFollowingDialogController.open()),
+    new LocalMenuItemData('⭐', '收藏内容', '', (): void => this.myFavoritesDialogController.open())
   ]
 
   private settingsItems: LocalMenuItemData[] = [
-    new LocalMenuItemData('🎨', '主题外观', ''),
-    new LocalMenuItemData('🔒', '隐私设置', ''),
-    new LocalMenuItemData('❓', '帮助与反馈', ''),
-    new LocalMenuItemData('ℹ️', '关于我们', 'v2.0.1')
+    new LocalMenuItemData('🎨', '主题外观', '', (): void => this.themeDialogController.open()),
+    new LocalMenuItemData('🔒', '隐私设置', '', (): void => this.privacySettingsDialogController.open()),
+    new LocalMenuItemData('❓', '帮助与反馈', '', (): void => this.helpFeedbackDialogController.open()),
+    new LocalMenuItemData('ℹ️', '关于我们', 'v2.0.1', (): void => this.aboutUsDialogController.open())
   ]
 
   private achievements: LocalAchievementData[] = [
@@ -83,6 +201,7 @@ export struct ProfilePage {
               Text('🔔')
                 .fontSize(20)
                 .padding(8)
+                .onClick((): void => this.notificationDialogController.open())
 
               Text('⚙️')
                 .fontSize(20)
@@ -448,6 +567,11 @@ export struct ProfilePage {
       width: { bottom: isLast ? 0 : 1 },
       color: '#F9FAFB'
     })
+    .onClick(() => {
+      if (item.action) {
+        item.action()
+      }
+    })
   }
 
   @Builder
@@ -508,6 +632,9 @@ export struct ProfilePage {
         Text('全部')
           .fontSize(13)
           .fontColor('#14B8A6')
+          .onClick(() => {
+            this.achievementDialogController.open()
+          })
       }
       .width('100%')
       .margin({ bottom: 16 })
@@ -546,6 +673,9 @@ export struct ProfilePage {
         .backgroundColor('#F9FAFB')
         .borderRadius(Constants.RADIUS_MD)
         .margin({ bottom: 8 })
+        .onClick(() => {
+          this.recentAchievementDialogController.open()
+        })
       })
     }
     .width('100%')
@@ -629,11 +759,13 @@ class LocalMenuItemData {
   iconText: string = ''
   labelText: string = ''
   badgeText: string = ''
+  action?: () => void
 
-  constructor(iconText: string, labelText: string, badgeText?: string) {
+  constructor(iconText: string, labelText: string, badgeText?: string, action?: () => void) {
     this.iconText = iconText
     this.labelText = labelText
     if (badgeText !== undefined) this.badgeText = badgeText
+    this.action = action
   }
 }
 

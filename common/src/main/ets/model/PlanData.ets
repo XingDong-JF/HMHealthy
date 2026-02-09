@@ -194,3 +194,27 @@ export class TodayGoalData {
 
   constructor() {}
 }
+
+/**
+ * 计划打卡记录 (含计划信息)
+ */
+@Observed
+export class PlanRecord {
+  id: string = ''
+  planId: string = ''
+  planTitle: string = ''
+  date: Date = new Date()
+  duration: number = 0
+  calories: number = 0
+  mood: number = 3
+  
+  constructor(id: string, planId: string, planTitle: string, date: Date, duration: number, calories: number, mood: number) {
+    this.id = id
+    this.planId = planId
+    this.planTitle = planTitle
+    this.date = date
+    this.duration = duration
+    this.calories = calories
+    this.mood = mood
+  }
+}

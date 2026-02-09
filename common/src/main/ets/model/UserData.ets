@@ -39,6 +39,7 @@ export class Achievement {
 @Observed
 export class UserStats {
   exerciseDays: number = 128
+  totalDuration: number = 3600 // 单位：分钟
   totalKilometers: number = 856
   totalCalories: number = 45200
   totalMedals: number = 15

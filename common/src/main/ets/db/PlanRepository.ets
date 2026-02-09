@@ -1,5 +1,5 @@
 import { RdbManager } from './RdbManager';
-import { PlanData, PlanStatus, TodayGoalData, PlanItem } from '../model/PlanData';
+import { PlanData, PlanStatus, TodayGoalData, PlanItem, PlanRecord } from '../model/PlanData';
 import relationalStore from '@ohos.data.relationalStore';
 
 export class PlanRepository {
@@ -9,7 +9,7 @@ export class PlanRepository {
   /**
    * 根据标题获取对应图标
    */
-  private static getIconForTitle(title: string): string {
+  public static getIconForTitle(title: string): string {
     if (title.includes('跑')) return '🏃';
     if (title.includes('骑') || title.includes('车')) return '🚴';
     if (title.includes('泳') || title.includes('水')) return '🏊';
@@ -95,10 +95,47 @@ export class PlanRepository {
     }
   }
 
-  /**
-   * 获取用户的计划列表
-   * @param status 计划状态
-   */
+  static async getCompletedPlans(): Promise<PlanData[]> {
+    const store = RdbManager.getInstance().getStore();
+    if (!store) return [];
+
+    const predicates = new relationalStore.RdbPredicates(PlanRepository.TABLE_PLANS);
+    predicates.equalTo('status', PlanStatus.COMPLETED);
+    predicates.orderByDesc('id'); // Assuming newer plans have higher IDs or use a date field if available
+
+    const resultSet = await store.query(predicates);
+    const plans: PlanData[] = [];
+
+    while (resultSet.goToNextRow()) {
+      const plan = new PlanData();
+      plan.id = resultSet.getString(resultSet.getColumnIndex('id'));
+      plan.title = resultSet.getString(resultSet.getColumnIndex('title'));
+      plan.description = resultSet.getString(resultSet.getColumnIndex('description'));
+      plan.totalWeeks = resultSet.getLong(resultSet.getColumnIndex('totalWeeks'));
+      plan.icon = resultSet.getString(resultSet.getColumnIndex('icon'));
+      plan.status = PlanStatus.COMPLETED;
+      // Note: Gradient colors and other complex fields might need JSON parsing if stored, 
+      // but for list display, title/icon/desc/weeks are usually enough.
+      // If we stored gradientColors as string, we'd parse it here.
+      
+      plans.push(plan);
+    }
+    resultSet.close();
+    return plans;
+  }
+
+  static async getActivePlanCount(): Promise<number> {
+    const store = RdbManager.getInstance().getStore();
+    if (!store) return 0;
+
+    const predicates = new relationalStore.RdbPredicates(PlanRepository.TABLE_PLANS);
+    predicates.equalTo('status', PlanStatus.IN_PROGRESS);
+    
+    const resultSet = await store.query(predicates);
+    const count = resultSet.rowCount;
+    resultSet.close();
+    return count;
+  }
   static async getUserPlans(status: PlanStatus): Promise<PlanData[]> {
     const store = RdbManager.getInstance().getStore();
     if (!store) return [];
@@ -338,13 +375,17 @@ export class PlanRepository {
     }
     resultSet.close();
 
+    // 获取所有进行中的计划作为总目标数
+    const activePlans = await PlanRepository.getUserPlans(PlanStatus.IN_PROGRESS);
+    const totalGoalItems = activePlans.length > 0 ? activePlans.length : 3; // 至少显示3个作为默认
+
     stats.exerciseMinutes = totalDuration;
     stats.caloriesBurned = totalCalories;
     stats.completedItems = completedCount;
-    stats.totalItems = 3; // 假定每日目标3个
+    stats.totalItems = totalGoalItems;
     stats.kilometers = parseFloat((totalDuration * 0.15).toFixed(1)); // 估算公里数
     stats.avgHeartRate = completedCount > 0 ? 135 : 0; // 模拟心率
-    stats.completionRate = Math.min(100, Math.round((completedCount / 3) * 100));
+    stats.completionRate = Math.min(100, Math.round((completedCount / totalGoalItems) * 100));
 
     return stats;
   }
@@ -391,5 +432,46 @@ export class PlanRepository {
         ));
     }
     return todayPlans;
+  }
+
+  /**
+   * 获取所有打卡记录
+   */
+  static async getPlanRecords(): Promise<PlanRecord[]> {
+    const store = RdbManager.getInstance().getStore();
+    if (!store) return [];
+
+    // 1. 获取所有计划标题映射
+    const planPredicates = new relationalStore.RdbPredicates(PlanRepository.TABLE_PLANS);
+    const planResultSet = await store.query(planPredicates);
+    const planMap = new Map<string, string>();
+    while(planResultSet.goToNextRow()) {
+        const id = planResultSet.getString(planResultSet.getColumnIndex('id'));
+        const title = planResultSet.getString(planResultSet.getColumnIndex('title'));
+        planMap.set(id, title);
+    }
+    planResultSet.close();
+
+    // 2. 获取记录
+    const predicates = new relationalStore.RdbPredicates(PlanRepository.TABLE_PLAN_RECORDS);
+    predicates.orderByDesc('date');
+    
+    const resultSet = await store.query(predicates);
+    const records: PlanRecord[] = [];
+    
+    while (resultSet.goToNextRow()) {
+      const id = resultSet.getString(resultSet.getColumnIndex('id'));
+      const planId = resultSet.getString(resultSet.getColumnIndex('planId'));
+      const date = new Date(resultSet.getLong(resultSet.getColumnIndex('date')));
+      const duration = resultSet.getLong(resultSet.getColumnIndex('duration'));
+      const calories = resultSet.getLong(resultSet.getColumnIndex('calories'));
+      const mood = resultSet.getLong(resultSet.getColumnIndex('mood'));
+      
+      const title = planMap.get(planId) || '未知计划';
+      
+      records.push(new PlanRecord(id, planId, title, date, duration, calories, mood));
+    }
+    resultSet.close();
+    return records;
   }
 }
