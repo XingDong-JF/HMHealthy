@@ -21,6 +21,7 @@ export default class TabletAbility extends UIAbility {
     AppStorage.setOrCreate('lastSuggestionTime', 0)
     
     // 初始化数据库和数据
+    AppStorage.setOrCreate('isDBReady', false)
     this.initData()
   }
 
@@ -30,6 +31,7 @@ export default class TabletAbility extends UIAbility {
       await SocialRepository.initData()
       await PlanRepository.initData()
       await SocialRepository.getPosts() 
+      AppStorage.setOrCreate('isDBReady', true)
       hilog.info(DOMAIN, TAG, 'Data initialized successfully')
     } catch (err) {
       hilog.error(DOMAIN, TAG, 'Failed to initialize data: %{public}s', JSON.stringify(err) ?? '')

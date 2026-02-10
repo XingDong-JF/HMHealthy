@@ -37,19 +37,45 @@ export struct HomePage {
   @State todayProgress: number = 0
 
   @Link currentTab: string
+  @StorageProp('isDBReady') @Watch('onDBReadyChange') isDBReady: boolean = false
   
   chatDialogController: CustomDialogController | null = null
   trainingDialogController: CustomDialogController | null = null
 
+  onDBReadyChange() {
+    if (this.isDBReady) {
+      this.loadData();
+    }
+  }
+
   async aboutToAppear() {
-    this.homePosts = (await SocialRepository.getPosts()).slice(0, 2)
-    this.checkAndGenerateSuggestion()
-    this.refreshTodayPlans()
+    // 1. Load data immediately if ready
+    if (this.isDBReady) {
+      this.loadData();
+    }
     
-    // Listen for data changes
+    // 2. Check AI suggestion separately
+    this.checkAndGenerateSuggestion()
+    
+    // 3. Listen for data changes
     PlanRepository.onDataChange(() => {
       this.refreshTodayPlans()
     })
+  }
+
+  async loadData() {
+     try {
+       // Parallel loading for better performance
+       const postsPromise = SocialRepository.getPosts();
+       const plansPromise = this.refreshTodayPlans();
+       
+       const posts = await postsPromise;
+       await plansPromise;
+       
+       this.homePosts = posts.slice(0, 2);
+     } catch (e) {
+       console.error('HomePage data loading failed:', e);
+     }
   }
 
   async refreshTodayPlans() {

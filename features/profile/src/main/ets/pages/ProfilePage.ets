@@ -37,8 +37,22 @@ export struct ProfilePage {
     this.followingCount = await SocialRepository.getFollowingCount()
     
     // Update menu badges
-    this.menuItems1[1].badgeText = `${this.activePlanCount}个进行中`
-    this.menuItems2[2].badgeText = `${this.followingCount}人`
+    const goalItem = this.menuItems1[1];
+    this.menuItems1[1] = new LocalMenuItemData(
+      goalItem.iconText,
+      goalItem.labelText,
+      `${this.activePlanCount}个进行中`,
+      goalItem.action
+    );
+    
+    // Update following count (Trigger UI update by replacing object)
+    const followingItem = this.menuItems2[2];
+    this.menuItems2[2] = new LocalMenuItemData(
+      followingItem.iconText,
+      followingItem.labelText,
+      `${this.followingCount}人`,
+      followingItem.action
+    );
   }
 
   // Controllers
@@ -140,17 +154,17 @@ export struct ProfilePage {
     autoCancel: true
   })
 
-  private menuItems1: LocalMenuItemData[] = [
+  @State menuItems1: LocalMenuItemData[] = [
     new LocalMenuItemData('📊', '我的数据', '', (): void => this.myDataDialogController.open()),
     new LocalMenuItemData('🎯', '我的目标', '2个进行中', (): void => this.myGoalsDialogController.open()),
     new LocalMenuItemData('🏆', '成就勋章', '新获得3枚', (): void => this.achievementDialogController.open()),
     new LocalMenuItemData('📝', '运动记录', '', (): void => this.exerciseRecordsDialogController.open())
   ]
 
-  private menuItems2: LocalMenuItemData[] = [
+  @State menuItems2: LocalMenuItemData[] = [
     new LocalMenuItemData('⌚', '设备管理', '已连接2台', (): void => this.deviceDialogController.open()),
     new LocalMenuItemData('🔔', '消息通知', '12条未读', (): void => this.notificationDialogController.open()),
-    new LocalMenuItemData('👥', '我的关注', '56人', (): void => this.myFollowingDialogController.open()),
+    new LocalMenuItemData('👥', '我的关注', '0人', (): void => this.myFollowingDialogController.open()),
     new LocalMenuItemData('⭐', '收藏内容', '', (): void => this.myFavoritesDialogController.open())
   ]
 

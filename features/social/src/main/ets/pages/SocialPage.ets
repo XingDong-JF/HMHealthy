@@ -41,6 +41,14 @@ export struct SocialPage {
     '游泳技巧', '骑行路线', '登山装备', '滑雪入门', '冲浪体验'
   ]
   @State hotSearches: string[] = []
+  @StorageProp('isDBReady') @Watch('onDBReadyChange') isDBReady: boolean = false
+
+  onDBReadyChange() {
+    if (this.isDBReady) {
+      this.reloadPosts();
+      this.refreshRecommendStatus();
+    }
+  }
 
   @StorageLink('jumpToPostId') @Watch('onJumpToPostIdChange') jumpToPostId: string = ''
 
@@ -65,6 +73,7 @@ export struct SocialPage {
     // 4. 监听分布式数据变更 (DB)
     SocialRepository.onDataChange(() => {
       this.reloadPosts();
+      this.refreshRecommendStatus();
     });
 
     // 5. 初始化分布式会话对象 (Object)
@@ -75,26 +84,35 @@ export struct SocialPage {
       this.handleJumpToPost(this.jumpToPostId);
     }
 
-    // 7. 初始化推荐关注状态
-    this.refreshRecommendStatus();
+    // 7. 初始化推荐关注状态 (Moved to DB Ready check)
+    // this.refreshRecommendStatus();
   }
 
   async refreshRecommendStatus() {
-    for (let i = 0; i < this.recommendUsers.length; i++) {
-      const user = this.recommendUsers[i];
-      const isFollowing = await SocialRepository.isFollowing(user.id);
-      if (user.isFollowing !== isFollowing) {
-        // 更新状态
-        this.recommendUsers[i] = new LocalRecommendUser(
-          user.id,
-          user.avatarIcon,
-          user.userName,
-          user.followersCount,
-          user.bio,
-          isFollowing
-        );
+    console.info('Refreshing recommend status...');
+    
+    // Use Promise.all for parallel checking to speed up
+    const promises = this.DEFAULT_RECOMMEND_USERS.map(async (user) => {
+      let isFollowing = false;
+      try {
+        isFollowing = await SocialRepository.isFollowing(user.id);
+      } catch (e) {
+        console.error(`Failed to check following status for ${user.id}: ${e}`);
       }
-    }
+      return new LocalRecommendUser(
+        user.id,
+        user.avatarIcon,
+        user.userName,
+        user.followersCount,
+        user.bio,
+        isFollowing
+      );
+    });
+
+    const newUsers = await Promise.all(promises);
+    
+    // 整体替换以确保 UI 刷新
+    this.recommendUsers = newUsers;
   }
 
   initDistributedSession() {
@@ -268,12 +286,20 @@ export struct SocialPage {
     new LocalTrendingTopic('#瑜伽日常', '1.5万讨论')
   ]
 
+  // 静态配置数据 (Source of Truth for List Structure)
+  private readonly DEFAULT_RECOMMEND_USERS: LocalRecommendUser[] = [
+    new LocalRecommendUser('u1', '🏃‍♂️', '晨跑小队长', '12.5万', '每天五公里，健康你我他'),
+    new LocalRecommendUser('u2', '🧘‍♀️', '瑜伽安娜', '8.3万', '身心合一，专注当下'),
+    new LocalRecommendUser('u3', '💪', '力量训练营', '6.1万', '增肌减脂，科学训练'),
+    new LocalRecommendUser('u4', '🥗', '健康饮食指南', '5.5万', '吃出健康，吃出好身材')
+  ];
+
   @State recommendUsers: LocalRecommendUser[] = [
     new LocalRecommendUser('u1', '🏃‍♂️', '晨跑小队长', '12.5万', '每天五公里，健康你我他'),
     new LocalRecommendUser('u2', '🧘‍♀️', '瑜伽安娜', '8.3万', '身心合一，专注当下'),
     new LocalRecommendUser('u3', '💪', '力量训练营', '6.1万', '增肌减脂，科学训练'),
     new LocalRecommendUser('u4', '🥗', '健康饮食指南', '5.5万', '吃出健康，吃出好身材')
-  ]
+  ]; // Initial data to avoid empty list flickering
 
   build() {
     Stack({ alignContent: Alignment.BottomEnd }) {
@@ -644,21 +670,14 @@ export struct SocialPage {
                       promptAction.showToast({ message: '已取消关注' })
                     }
 
-                    // 更新本地状态
-                    this.recommendUsers[index] = new LocalRecommendUser(
-                      user.id,
-                      user.avatarIcon,
-                      user.userName,
-                      user.followersCount,
-                      user.bio,
-                      newState
-                    )
+                    // 更新本地状态 - 触发更新
+                    this.refreshRecommendStatus();
                   }
                 })
             }
             .width('100%')
             .margin({ bottom: 16 })
-          })
+          }, (user: LocalRecommendUser) => user.id + '_' + user.isFollowing)
         }
         .width('100%')
         .padding(20)
@@ -739,6 +758,7 @@ class LocalTrendingTopic {
   }
 }
 
+@Observed
 class LocalRecommendUser {
   id: string = ''
   avatarIcon: string = ''
