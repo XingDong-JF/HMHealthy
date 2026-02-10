@@ -124,6 +124,26 @@ export class RdbManager {
       )
     `;
 
+    // 健康指标快照表（健康指数智能检测）
+    const createHealthMetricsTable = `
+      CREATE TABLE IF NOT EXISTS health_metrics (
+        date TEXT PRIMARY KEY,
+        totalScore INTEGER,
+        level TEXT,
+        exerciseScore INTEGER,
+        consistencyScore INTEGER,
+        moodScore INTEGER,
+        environmentScore INTEGER,
+        vitalsScore INTEGER,
+        exerciseMinutes INTEGER,
+        calories INTEGER,
+        heartRate INTEGER,
+        sleepHours REAL,
+        steps INTEGER,
+        timestamp INTEGER
+      )
+    `;
+
     try {
       this.rdbStore.executeSql(createPostsTable);
       this.rdbStore.executeSql(createCommentsTable);
@@ -131,6 +151,7 @@ export class RdbManager {
       this.rdbStore.executeSql(createPlanRecordsTable);
       this.rdbStore.executeSql(createChatHistoryTable);
       this.rdbStore.executeSql(createFollowingTable);
+      this.rdbStore.executeSql(createHealthMetricsTable);
       
       // 尝试添加新字段 (用于兼容旧版本 DB)
       try {
@@ -141,8 +162,8 @@ export class RdbManager {
 
       console.info('Tables created or updated.');
       
-      // 设置为分布式表
-      this.rdbStore.setDistributedTables(['posts', 'plans', 'plan_records', 'chat_history']);
+      // 设置为分布式表（health_metrics 也加入，支持跨端同步健康数据）
+      this.rdbStore.setDistributedTables(['posts', 'plans', 'plan_records', 'chat_history', 'health_metrics']);
       console.info('Set distributed tables successfully.');
     } catch (e) {
       console.error('ExecuteSql or setDistributedTables failed:', e);

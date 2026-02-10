@@ -5,12 +5,35 @@ import { SocialRepository } from '../db/SocialRepository';
 import { PostData, FollowedUser } from '../model/SocialData';
 import { PlanData, PlanRecord } from '../model/PlanData';
 import { PlanRepository } from '../db/PlanRepository';
+import { HealthRepository } from '../db/HealthRepository';
 
 @CustomDialog
 export struct MyDataDialog {
   controller: CustomDialogController
   @StorageProp('currentBreakpoint') currentBreakpoint: BreakpointType = BreakpointType.SM
   @Link userData: UserData
+  @State healthScore: number = 0
+  @State healthLevelColor: string = '#9CA3AF'
+
+  async aboutToAppear() {
+    try {
+      const score = await HealthRepository.getYesterdayScore()
+      // 尝试获取今日快照中的分数，如果没有则用昨日的
+      const trend = await HealthRepository.getHealthTrend(1)
+      if (trend.snapshots.length > 0) {
+        this.healthScore = trend.snapshots[0].totalScore
+      } else if (score >= 0) {
+        this.healthScore = score
+      }
+      // 设置颜色
+      if (this.healthScore >= 80) this.healthLevelColor = '#22C55E'
+      else if (this.healthScore >= 60) this.healthLevelColor = '#3B82F6'
+      else if (this.healthScore >= 40) this.healthLevelColor = '#F59E0B'
+      else this.healthLevelColor = '#EF4444'
+    } catch (e) {
+      // 加载失败保持默认值
+    }
+  }
 
   build() {
     Column() {
@@ -37,14 +60,14 @@ export struct MyDataDialog {
           // 核心指标 - 环形进度展示
           Row() {
             Stack({ alignContent: Alignment.Center }) {
-              Progress({ value: 75, total: 100, type: ProgressType.Ring })
+              Progress({ value: this.healthScore, total: 100, type: ProgressType.Ring })
                 .width(120)
                 .height(120)
-                .color('#14B8A6')
+                .color(this.healthLevelColor)
                 .style({ strokeWidth: 10 })
               
               Column() {
-                Text('75')
+                Text(this.healthScore.toString())
                   .fontSize(32)
                   .fontWeight(FontWeight.Bold)
                   .fontColor('#1F2937')

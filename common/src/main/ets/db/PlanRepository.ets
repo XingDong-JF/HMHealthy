@@ -1,5 +1,6 @@
 import { RdbManager } from './RdbManager';
 import { PlanData, PlanStatus, TodayGoalData, PlanItem, PlanRecord } from '../model/PlanData';
+import { HealthScoreUtil } from '../utils/HealthScoreUtil';
 import relationalStore from '@ohos.data.relationalStore';
 
 export class PlanRepository {
@@ -217,6 +218,7 @@ export class PlanRepository {
     };
 
     await store.insert(PlanRepository.TABLE_PLANS, valueBucket);
+    PlanRepository.notifyDataChange();
   }
 
   /**
@@ -235,6 +237,7 @@ export class PlanRepository {
     const recordPredicates = new relationalStore.RdbPredicates(PlanRepository.TABLE_PLAN_RECORDS);
     recordPredicates.equalTo('planId', planId);
     await store.delete(recordPredicates);
+    PlanRepository.notifyDataChange();
   }
 
   /**
@@ -281,6 +284,7 @@ export class PlanRepository {
       predicates.equalTo('id', planId);
       await store.update(updateValues, predicates);
     }
+    PlanRepository.notifyDataChange();
   }
 
   static async getPlanById(planId: string): Promise<PlanData | null> {
@@ -384,20 +388,34 @@ export class PlanRepository {
     stats.completedItems = completedCount;
     stats.totalItems = totalGoalItems;
     stats.kilometers = parseFloat((totalDuration * 0.15).toFixed(1)); // 估算公里数
-    stats.avgHeartRate = completedCount > 0 ? 135 : 0; // 模拟心率
+    // 心率基于运动时长动态估算（而非硬编码）
+    const simVitals = HealthScoreUtil.generateSimulatedVitals(totalDuration, totalCalories, 3)
+    stats.avgHeartRate = completedCount > 0 ? simVitals.heartRateBpm : 0;
     stats.completionRate = Math.min(100, Math.round((completedCount / totalGoalItems) * 100));
 
     return stats;
   }
   
+  private static listeners: (() => void)[] = [];
+  private static isListeningToRemote: boolean = false;
+
   static onDataChange(callback: () => void) {
-    const store = RdbManager.getInstance().getStore();
-    if (!store) return;
-    
-    store.on('dataChange', relationalStore.SubscribeType.SUBSCRIBE_TYPE_REMOTE, (devices) => {
-      console.info(`Plan data changed from devices: ${devices}`);
-      callback();
-    });
+    PlanRepository.listeners.push(callback);
+
+    if (!PlanRepository.isListeningToRemote) {
+      const store = RdbManager.getInstance().getStore();
+      if (!store) return;
+      
+      store.on('dataChange', relationalStore.SubscribeType.SUBSCRIBE_TYPE_REMOTE, (devices) => {
+        console.info(`Plan data changed from devices: ${devices}`);
+        PlanRepository.notifyDataChange();
+      });
+      PlanRepository.isListeningToRemote = true;
+    }
+  }
+
+  static notifyDataChange() {
+    PlanRepository.listeners.forEach(callback => callback());
   }
 
   /**

@@ -167,9 +167,18 @@ export class DeepSeekUtil {
 
   /**
    * 生成运动建议 (Home 1.1)
+   * @param weather 天气描述
+   * @param temp 温度
+   * @param airQuality 空气质量描述
+   * @param healthContext 可选的健康评分上下文（来自 HealthRepository）
    */
-  static async generateSuggestion(weather: string, temp: number, airQuality: string): Promise<string> {
-    const prompt = `根据当前天气(${weather}, ${temp}°C, 空气质量${airQuality})，生成一条20字以内的运动健康建议。语气亲切。`;
+  static async generateSuggestion(weather: string, temp: number, airQuality: string,
+    healthContext?: string): Promise<string> {
+    let prompt = `根据当前天气(${weather}, ${temp}°C, 空气质量${airQuality})`;
+    if (healthContext) {
+      prompt += `，结合用户健康状况(${healthContext})`;
+    }
+    prompt += '，生成一条20字以内的运动健康建议。语气亲切。';
     return await DeepSeekUtil.chat([new DeepSeekMessage('user', prompt)]);
   }
 
@@ -212,9 +221,15 @@ export class DeepSeekUtil {
   
   /**
    * 生成周报 (Profile 4)
+   * @param stats 本周运动统计
+   * @param healthTrend 可选的健康趋势数据
    */
-  static async generateWeeklyReport(stats: string): Promise<string> {
-    const prompt = `根据以下用户本周运动数据：${stats}。生成一份简短的周度健康报告，包含鼓励和下周建议。100字以内。`;
+  static async generateWeeklyReport(stats: string, healthTrend?: string): Promise<string> {
+    let prompt = `根据以下用户本周运动数据：${stats}。`;
+    if (healthTrend) {
+      prompt += `本周健康指数趋势：${healthTrend}。`;
+    }
+    prompt += '生成一份简短的周度健康报告，包含鼓励和下周建议。100字以内。';
     return await DeepSeekUtil.chat([new DeepSeekMessage('user', prompt)]);
   }
 }

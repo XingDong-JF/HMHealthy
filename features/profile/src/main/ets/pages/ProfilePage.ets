@@ -22,7 +22,9 @@ import {
   HelpFeedbackDialog,
   AboutUsDialog,
   PlanRepository,
-  SocialRepository
+  SocialRepository,
+  HealthRepository,
+  HealthScoreUtil
 } from '@ohos/common'
 
 @Component
@@ -31,10 +33,42 @@ export struct ProfilePage {
   @State userData: UserData = new UserData()
   @State activePlanCount: number = 0
   @State followingCount: number = 0
+  // 今日活动数据 — 数值型，直接传给 ActivityRings
+  @State exerciseMinutes: number = 0   // 运动分钟
+  @State standingHours: number = 0     // 站立小时
+  @State stepsCurrent: number = 0      // 步数
 
   async aboutToAppear() {
     this.activePlanCount = await PlanRepository.getActivePlanCount()
     this.followingCount = await SocialRepository.getFollowingCount()
+
+    // 加载今日活动数据
+    try {
+      const exerciseInput = await HealthRepository.getTodayExerciseInput()
+      const vitals = HealthScoreUtil.generateSimulatedVitals(
+        exerciseInput.todayDuration,
+        exerciseInput.todayCalories,
+        exerciseInput.avgMood
+      )
+      // 运动分钟 = 打卡记录 + 日常活动估算
+      const hour = new Date().getHours()
+      const dailyActiveMinutes = Math.max(0, hour - 6) * 3 // 每醒一小时≈3分钟散步
+      this.exerciseMinutes = Math.round(exerciseInput.todayDuration) + dailyActiveMinutes
+      // 步数 = 模拟行走 + 运动
+      this.stepsCurrent = vitals.steps
+      // 站立小时 = 基于时间 + 运动加成
+      const baseActiveHours = Math.max(0, Math.min(hour - 6, 10))
+      const exerciseBonus = Math.min(3, Math.round(exerciseInput.todayDuration / 20))
+      this.standingHours = Math.min(10, baseActiveHours + exerciseBonus)
+    } catch (e) {
+      console.error('ProfilePage: Failed to load activity data:', JSON.stringify(e))
+      // 回退：基于时间的基线日常数据
+      const fallbackVitals = HealthScoreUtil.generateSimulatedVitals(0, 0, 3)
+      const hour = new Date().getHours()
+      this.exerciseMinutes = Math.max(0, hour - 6) * 3
+      this.stepsCurrent = fallbackVitals.steps
+      this.standingHours = Math.max(0, Math.min(hour - 6, 10))
+    }
     
     // Update menu badges
     const goalItem = this.menuItems1[1];
@@ -606,17 +640,14 @@ export struct ProfilePage {
       .width('100%')
       .margin({ bottom: 16 })
 
-      // 活动环
+      // 活动环（传入数值，组件内部自动计算百分比 + 同步动画）
       ActivityRings({
-        exerciseProgress: 75,
-        standingProgress: 90,
-        stepsProgress: 60,
-        exerciseCurrent: '45',
-        exerciseTarget: '60分钟',
-        standingCurrent: '9',
-        standingTarget: '10小时',
-        stepsCurrent: '6,000',
-        stepsTarget: '10,000',
+        exerciseValue: this.exerciseMinutes,
+        exerciseMax: 60,
+        standingValue: this.standingHours,
+        standingMax: 10,
+        stepsValue: this.stepsCurrent,
+        stepsMax: 10000,
         ringSize: this.currentBreakpoint === BreakpointType.LG ? 140 : 128
       })
     }

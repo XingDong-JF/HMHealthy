@@ -1,54 +1,122 @@
 /**
- * 活动环组件 - 嵌套环形进度图
- * 完全还原React原型效果
- * 用于展示运动、站立、步数等活动数据
+ * 活动环组件 — 重新设计
+ *
+ * 使用系统 Progress({ type: ProgressType.Ring }) 替代 Canvas：
+ *   - 原生支持 @Prop 值变化时自动过渡动画
+ *   - 不依赖 setInterval / @State private / @Builder 转发
+ *   - 文字直接内联绑定 @Prop，保证环/数字始终同步
  */
 import { Constants } from '../constants/Constants'
 
 @Component
 export struct ActivityRings {
-  @Prop exerciseProgress: number = 75    // 运动进度
-  @Prop standingProgress: number = 90    // 站立进度
-  @Prop stepsProgress: number = 60       // 步数进度
+  // ===== 父组件传入的实际数值 =====
+  @Prop exerciseValue: number = 0      // 运动分钟
+  @Prop exerciseMax: number = 60
+  @Prop standingValue: number = 0      // 站立小时
+  @Prop standingMax: number = 10
+  @Prop stepsValue: number = 0         // 步数
+  @Prop stepsMax: number = 10000
+  @Prop ringSize: number = 128
 
-  @Prop exerciseCurrent: string = '45'
-  @Prop exerciseTarget: string = '60分钟'
-  @Prop standingCurrent: string = '9'
-  @Prop standingTarget: string = '10小时'
-  @Prop stepsCurrent: string = '6,000'
-  @Prop stepsTarget: string = '10,000'
-
-  @Prop ringSize: number = 128           // 环形图尺寸
+  // 环宽度
+  private sw: number = 10
+  // 各环间距
+  private gap: number = 6
 
   build() {
     Column() {
-      // 嵌套环形图
+      // ===== 三层嵌套环 =====
       Stack({ alignContent: Alignment.Center }) {
-        // 使用Canvas绘制嵌套环
-        Canvas(this.canvasContext)
+        // 外圈 — 运动（红色）
+        Progress({
+          value: Math.min(this.exerciseValue, this.exerciseMax),
+          total: this.exerciseMax,
+          type: ProgressType.Ring
+        })
           .width(this.ringSize)
           .height(this.ringSize)
-          .onReady(() => {
-            this.drawRings()
-          })
+          .style({ strokeWidth: this.sw, shadow: false, enableSmoothEffect: true })
+          .color('#F87171')
+          .backgroundColor('#FEE2E2')
+
+        // 中圈 — 站立（绿色）
+        Progress({
+          value: Math.min(this.standingValue, this.standingMax),
+          total: this.standingMax,
+          type: ProgressType.Ring
+        })
+          .width(this.ringSize - (this.sw + this.gap) * 2)
+          .height(this.ringSize - (this.sw + this.gap) * 2)
+          .style({ strokeWidth: this.sw, shadow: false, enableSmoothEffect: true })
+          .color('#4ADE80')
+          .backgroundColor('#DCFCE7')
+
+        // 内圈 — 步数（蓝色）
+        Progress({
+          value: Math.min(this.stepsValue, this.stepsMax),
+          total: this.stepsMax,
+          type: ProgressType.Ring
+        })
+          .width(this.ringSize - (this.sw + this.gap) * 4)
+          .height(this.ringSize - (this.sw + this.gap) * 4)
+          .style({ strokeWidth: this.sw, shadow: false, enableSmoothEffect: true })
+          .color('#60A5FA')
+          .backgroundColor('#DBEAFE')
 
         // 中心图标
         Text('🔥')
-          .fontSize(this.ringSize / 5)
+          .fontSize(this.ringSize / 6)
       }
       .width(this.ringSize)
       .height(this.ringSize)
 
-      // 数据列表
+      // ===== 数据列表（直接引用 @Prop，不经 @Builder 转发） =====
       Column() {
         // 运动
-        this.ActivityItem('#F87171', '#FEF2F2', '运动', this.exerciseCurrent, this.exerciseTarget)
+        Row() {
+          Circle().width(12).height(12).fill('#F87171')
+          Text('运动').fontSize(14).fontColor('#374151').margin({ left: 12 })
+          Blank()
+          Row() {
+            Text(`${Math.round(this.exerciseValue)}`)
+              .fontSize(14).fontWeight(FontWeight.Bold).fontColor('#1F2937')
+            Text(`/${this.exerciseMax}分钟`)
+              .fontSize(12).fontColor('#9CA3AF').margin({ left: 2 })
+          }
+        }
+        .width('100%').padding(12).backgroundColor('#FEF2F2')
+        .borderRadius(Constants.RADIUS_MD).margin({ bottom: 8 })
 
         // 站立
-        this.ActivityItem('#4ADE80', '#F0FDF4', '站立', this.standingCurrent, this.standingTarget)
+        Row() {
+          Circle().width(12).height(12).fill('#4ADE80')
+          Text('站立').fontSize(14).fontColor('#374151').margin({ left: 12 })
+          Blank()
+          Row() {
+            Text(`${Math.round(this.standingValue)}`)
+              .fontSize(14).fontWeight(FontWeight.Bold).fontColor('#1F2937')
+            Text(`/${this.standingMax}小时`)
+              .fontSize(12).fontColor('#9CA3AF').margin({ left: 2 })
+          }
+        }
+        .width('100%').padding(12).backgroundColor('#F0FDF4')
+        .borderRadius(Constants.RADIUS_MD).margin({ bottom: 8 })
 
         // 步数
-        this.ActivityItem('#60A5FA', '#EFF6FF', '步数', this.stepsCurrent, this.stepsTarget)
+        Row() {
+          Circle().width(12).height(12).fill('#60A5FA')
+          Text('步数').fontSize(14).fontColor('#374151').margin({ left: 12 })
+          Blank()
+          Row() {
+            Text(this.fmtSteps(Math.round(this.stepsValue)))
+              .fontSize(14).fontWeight(FontWeight.Bold).fontColor('#1F2937')
+            Text(`/${this.fmtSteps(this.stepsMax)}`)
+              .fontSize(12).fontColor('#9CA3AF').margin({ left: 2 })
+          }
+        }
+        .width('100%').padding(12).backgroundColor('#EFF6FF')
+        .borderRadius(Constants.RADIUS_MD).margin({ bottom: 8 })
       }
       .width('100%')
       .margin({ top: 16 })
@@ -57,103 +125,23 @@ export struct ActivityRings {
     .alignItems(HorizontalAlign.Center)
   }
 
-  // Canvas上下文
-  private canvasContext: CanvasRenderingContext2D = new CanvasRenderingContext2D(new RenderingContextSettings(true))
-
-  // 绘制嵌套环形
-  private drawRings(): void {
-    const ctx = this.canvasContext
-    const centerX = this.ringSize / 2
-    const centerY = this.ringSize / 2
-    const strokeWidth = 10
-
-    // 外圈 - 运动（红色）
-    const radius1 = this.ringSize / 2 - strokeWidth / 2 - 2
-    this.drawRing(ctx, centerX, centerY, radius1, strokeWidth, '#FEE2E2', '#F87171', this.exerciseProgress)
-
-    // 中圈 - 站立（绿色）
-    const radius2 = radius1 - strokeWidth - 4
-    this.drawRing(ctx, centerX, centerY, radius2, strokeWidth, '#DCFCE7', '#4ADE80', this.standingProgress)
-
-    // 内圈 - 步数（蓝色）
-    const radius3 = radius2 - strokeWidth - 4
-    this.drawRing(ctx, centerX, centerY, radius3, strokeWidth, '#DBEAFE', '#60A5FA', this.stepsProgress)
-  }
-
-  // 绘制单个环
-  private drawRing(
-    ctx: CanvasRenderingContext2D,
-    cx: number,
-    cy: number,
-    radius: number,
-    strokeWidth: number,
-    bgColor: string,
-    fgColor: string,
-    progress: number
-  ): void {
-    // 背景环
-    ctx.beginPath()
-    ctx.arc(cx, cy, radius, 0, 2 * Math.PI)
-    ctx.strokeStyle = bgColor
-    ctx.lineWidth = strokeWidth
-    ctx.stroke()
-
-    // 进度环
-    const startAngle = -Math.PI / 2  // 从12点钟方向开始
-    const endAngle = startAngle + (progress / 100) * 2 * Math.PI
-
-    ctx.beginPath()
-    ctx.arc(cx, cy, radius, startAngle, endAngle)
-    ctx.strokeStyle = fgColor
-    ctx.lineWidth = strokeWidth
-    ctx.lineCap = 'round'
-    ctx.stroke()
-  }
-
-  @Builder
-  ActivityItem(itemColor: string, bgColor: string, labelText: string, currentVal: string, targetVal: string) {
-    Row() {
-      // 颜色指示器
-      Circle()
-        .width(12)
-        .height(12)
-        .fill(itemColor)
-
-      // 标签
-      Text(labelText)
-        .fontSize(14)
-        .fontColor('#374151')
-        .margin({ left: 12 })
-
-      Blank()
-
-      // 数值
-      Row() {
-        Text(currentVal)
-          .fontSize(14)
-          .fontWeight(FontWeight.Bold)
-          .fontColor('#1F2937')
-
-        Text(`/${targetVal}`)
-          .fontSize(12)
-          .fontColor('#9CA3AF')
-          .margin({ left: 2 })
-      }
+  /**
+   * 格式化步数（加千分位逗号）
+   */
+  private fmtSteps(n: number): string {
+    if (n >= 1000) {
+      return Math.floor(n / 1000).toString() + ',' + (n % 1000).toString().padStart(3, '0')
     }
-    .width('100%')
-    .padding(12)
-    .backgroundColor(bgColor)
-    .borderRadius(Constants.RADIUS_MD)
-    .margin({ bottom: 8 })
+    return n.toString()
   }
 }
 
 /**
- * 简化版环形进度 - 单个环
+ * 简化版单环进度（使用 Progress.Ring 系统组件）
  */
 @Component
 export struct SingleRingProgress {
-  @Prop progress: number = 75
+  @Prop progress: number = 0
   @Prop color: string = '#14B8A6'
   @Prop bgColor: string = '#E5E7EB'
   @Prop singleSize: number = 80
@@ -161,18 +149,19 @@ export struct SingleRingProgress {
   @Prop centerText: string = ''
   @Prop centerIcon: string = ''
 
-  private canvasContext: CanvasRenderingContext2D = new CanvasRenderingContext2D(new RenderingContextSettings(true))
-
   build() {
     Stack({ alignContent: Alignment.Center }) {
-      Canvas(this.canvasContext)
+      Progress({
+        value: Math.min(this.progress, 100),
+        total: 100,
+        type: ProgressType.Ring
+      })
         .width(this.singleSize)
         .height(this.singleSize)
-        .onReady(() => {
-          this.drawProgress()
-        })
+        .style({ strokeWidth: this.strokeWidth, shadow: false, enableSmoothEffect: true })
+        .color(this.color)
+        .backgroundColor(this.bgColor)
 
-      // 中心内容
       if (this.centerIcon !== '') {
         Text(this.centerIcon)
           .fontSize(this.singleSize / 3)
@@ -185,30 +174,5 @@ export struct SingleRingProgress {
     }
     .width(this.singleSize)
     .height(this.singleSize)
-  }
-
-  private drawProgress(): void {
-    const ctx = this.canvasContext
-    const centerX = this.singleSize / 2
-    const centerY = this.singleSize / 2
-    const radius = this.singleSize / 2 - this.strokeWidth / 2
-
-    // 背景环
-    ctx.beginPath()
-    ctx.arc(centerX, centerY, radius, 0, 2 * Math.PI)
-    ctx.strokeStyle = this.bgColor
-    ctx.lineWidth = this.strokeWidth
-    ctx.stroke()
-
-    // 进度环
-    const startAngle = -Math.PI / 2
-    const endAngle = startAngle + (this.progress / 100) * 2 * Math.PI
-
-    ctx.beginPath()
-    ctx.arc(centerX, centerY, radius, startAngle, endAngle)
-    ctx.strokeStyle = this.color
-    ctx.lineWidth = this.strokeWidth
-    ctx.lineCap = 'round'
-    ctx.stroke()
   }
 }

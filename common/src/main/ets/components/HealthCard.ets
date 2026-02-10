@@ -1,12 +1,12 @@
 /**
- * 健康指数卡片组件 - 2x2布局
- * 完全还原React原型效果
- * 左侧：心率(1x1) + 睡眠(1x1)
- * 右侧：步数(1x2)
+ * 健康指数卡片组件
+ * 增强：顶部综合评分 + 维度详情 + 预警 + 原有心率/睡眠/步数 2x2 网格
+ * 手机端与平板端自适应布局
  */
 import { Constants } from '../constants/Constants'
 import { HealthData } from '../model/HealthData'
 import { BreakpointType } from '../utils/BreakpointSystem'
+import { DimensionScore, HealthAlert } from '../utils/HealthScoreUtil'
 
 @Component
 export struct HealthCard {
@@ -24,14 +24,34 @@ export struct HealthCard {
 
         Blank()
 
-        Text('今日更新')
-          .fontSize(12)
-          .fontColor('#9CA3AF')
+        if (this.healthData.isRealData) {
+          Row() {
+            Text(this.healthData.scoreTrendText)
+              .fontSize(12)
+              .fontWeight(FontWeight.Medium)
+              .fontColor(this.healthData.scoreTrendColor)
+            Text(' · ')
+              .fontSize(12)
+              .fontColor('#D1D5DB')
+            Text('实时检测')
+              .fontSize(12)
+              .fontColor('#9CA3AF')
+          }
+        } else {
+          Text('今日更新')
+            .fontSize(12)
+            .fontColor('#9CA3AF')
+        }
       }
       .width('100%')
-      .margin({ bottom: 16 })
+      .margin({ bottom: 12 })
 
-      // 2x2 网格布局
+      // ===== 综合健康评分区域 =====
+      if (this.healthData.isRealData) {
+        this.HealthScoreSection()
+      }
+
+      // 2x2 网格布局（原有心率/睡眠/步数卡片）
       Row() {
         // 左列：心率 + 睡眠（各占1格）
         Column() {
@@ -54,6 +74,11 @@ export struct HealthCard {
       }
       .width('100%')
       .height(this.currentBreakpoint === BreakpointType.LG ? 260 : 220)
+
+      // ===== 预警区域 =====
+      if (this.healthData.isRealData && this.healthData.alerts.length > 0) {
+        this.AlertsSection()
+      }
     }
     .width('100%')
     .padding(this.currentBreakpoint === BreakpointType.LG ? 24 : 16)
@@ -64,6 +89,222 @@ export struct HealthCard {
       color: 'rgba(0, 0, 0, 0.05)',
       offsetY: 2
     })
+  }
+
+  /**
+   * 综合评分区域
+   */
+  @Builder
+  HealthScoreSection() {
+    Column() {
+      if (this.currentBreakpoint === BreakpointType.LG) {
+        // 平板端：评分圆环 + 维度横排
+        Row() {
+          // 评分圆环
+          this.ScoreRing()
+
+          Column() {
+            Text(this.healthData.healthSuggestion)
+              .fontSize(13)
+              .fontColor('#6B7280')
+              .maxLines(2)
+              .textOverflow({ overflow: TextOverflow.Ellipsis })
+              .margin({ bottom: 12 })
+
+            // 维度列表
+            this.DimensionsList()
+          }
+          .layoutWeight(1)
+          .margin({ left: 20 })
+          .alignItems(HorizontalAlign.Start)
+        }
+        .width('100%')
+        .alignItems(VerticalAlign.Top)
+      } else {
+        // 手机端：评分居中 + 维度纵排
+        Row() {
+          this.ScoreRing()
+
+          Column() {
+            Text(this.healthData.healthLevel)
+              .fontSize(16)
+              .fontWeight(FontWeight.Bold)
+              .fontColor(this.healthData.healthLevelColor)
+
+            Text(this.healthData.healthSuggestion)
+              .fontSize(12)
+              .fontColor('#6B7280')
+              .maxLines(2)
+              .textOverflow({ overflow: TextOverflow.Ellipsis })
+              .margin({ top: 4 })
+          }
+          .alignItems(HorizontalAlign.Start)
+          .layoutWeight(1)
+          .margin({ left: 16 })
+        }
+        .width('100%')
+        .alignItems(VerticalAlign.Center)
+
+        // 维度列表 (统一使用详细列表)
+        Column() {
+          this.DimensionsList()
+        }
+        .margin({ top: 12 })
+      }
+    }
+    .width('100%')
+    .padding({ bottom: 16 })
+    .margin({ bottom: 12 })
+    .border({
+      width: { bottom: 1 },
+      color: '#F3F4F6'
+    })
+  }
+
+  /**
+   * 评分圆环
+   */
+  @Builder
+  ScoreRing() {
+    Stack({ alignContent: Alignment.Center }) {
+      // 背景圆环
+      Circle()
+        .width(this.currentBreakpoint === BreakpointType.LG ? 88 : 72)
+        .height(this.currentBreakpoint === BreakpointType.LG ? 88 : 72)
+        .fill(Color.Transparent)
+        .stroke('#F3F4F6')
+        .strokeWidth(6)
+
+      // 进度圆环（通过背景色模拟）
+      Circle()
+        .width(this.currentBreakpoint === BreakpointType.LG ? 88 : 72)
+        .height(this.currentBreakpoint === BreakpointType.LG ? 88 : 72)
+        .fill(Color.Transparent)
+        .stroke(this.healthData.healthLevelColor)
+        .strokeWidth(6)
+        .strokeDashArray([
+          (this.healthData.healthScore / 100) * (this.currentBreakpoint === BreakpointType.LG ? 276 : 207),
+          this.currentBreakpoint === BreakpointType.LG ? 276 : 207
+        ])
+        .rotate({ angle: -90 })
+        .animation({ duration: 800, curve: Curve.EaseOut })
+
+      // 分数文字
+      Column() {
+        Text(this.healthData.healthScore.toString())
+          .fontSize(this.currentBreakpoint === BreakpointType.LG ? 28 : 22)
+          .fontWeight(FontWeight.Bold)
+          .fontColor(this.healthData.healthLevelColor)
+
+        Text('分')
+          .fontSize(10)
+          .fontColor('#9CA3AF')
+          .margin({ top: -2 })
+      }
+    }
+    .width(this.currentBreakpoint === BreakpointType.LG ? 88 : 72)
+    .height(this.currentBreakpoint === BreakpointType.LG ? 88 : 72)
+  }
+
+  /**
+   * 维度评分列表（平板端用）
+   */
+  @Builder
+  DimensionsList() {
+    Column() {
+      ForEach(this.healthData.dimensions, (dim: DimensionScore) => {
+        Row() {
+          Text(dim.icon)
+            .fontSize(14)
+          Text(dim.label)
+            .fontSize(12)
+            .fontColor('#6B7280')
+            .margin({ left: 6 })
+          Blank()
+          // 进度条
+          Stack({ alignContent: Alignment.Start }) {
+            Row()
+              .width(80)
+              .height(6)
+              .borderRadius(3)
+              .backgroundColor('#F3F4F6')
+            Row()
+              .width(dim.score * 0.8)
+              .height(6)
+              .borderRadius(3)
+              .backgroundColor(dim.score >= 80 ? '#22C55E' : dim.score >= 50 ? '#F59E0B' : '#EF4444')
+              .animation({ duration: 500, curve: Curve.EaseOut })
+          }
+          .margin({ left: 8 })
+          Text(`${dim.score}`)
+            .fontSize(12)
+            .fontWeight(FontWeight.Medium)
+            .fontColor('#374151')
+            .width(30)
+            .textAlign(TextAlign.End)
+            .margin({ left: 8 })
+        }
+        .width('100%')
+        .margin({ bottom: 6 })
+      }, (dim: DimensionScore) => dim.name)
+    }
+    .width('100%')
+  }
+
+  /**
+   * 维度标签（手机端用，紧凑布局）
+   */
+  @Builder
+  DimensionTags() {
+    Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.Start }) {
+      ForEach(this.healthData.dimensions, (dim: DimensionScore) => {
+        Row() {
+          Text(dim.icon)
+            .fontSize(12)
+          Text(`${dim.label} ${dim.score}`)
+            .fontSize(11)
+            .fontColor(dim.score >= 80 ? '#059669' : dim.score >= 50 ? '#D97706' : '#DC2626')
+            .margin({ left: 4 })
+        }
+        .padding({ left: 8, right: 8, top: 4, bottom: 4 })
+        .backgroundColor(dim.score >= 80 ? '#ECFDF5' : dim.score >= 50 ? '#FFFBEB' : '#FEF2F2')
+        .borderRadius(Constants.RADIUS_FULL)
+        .margin({ right: 6, bottom: 6 })
+      }, (dim: DimensionScore) => dim.name)
+    }
+    .width('100%')
+    .margin({ top: 12 })
+  }
+
+  /**
+   * 预警区域
+   */
+  @Builder
+  AlertsSection() {
+    Column() {
+      ForEach(this.healthData.alerts, (alert: HealthAlert) => {
+        Row() {
+          Text(alert.icon)
+            .fontSize(16)
+          Text(alert.message)
+            .fontSize(12)
+            .fontColor(alert.type === 'danger' ? '#DC2626' : alert.type === 'warning' ? '#D97706' : '#6B7280')
+            .margin({ left: 8 })
+            .layoutWeight(1)
+            .maxLines(2)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+        }
+        .width('100%')
+        .padding(10)
+        .backgroundColor(
+          alert.type === 'danger' ? '#FEF2F2' : alert.type === 'warning' ? '#FFFBEB' : '#F0F9FF'
+        )
+        .borderRadius(Constants.RADIUS_SM)
+        .margin({ top: 8 })
+      }, (alert: HealthAlert) => alert.message)
+    }
+    .width('100%')
+    .margin({ top: 12 })
   }
 
   @Builder

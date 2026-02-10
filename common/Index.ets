@@ -53,3 +53,7 @@ export { DeepSeekUtil } from './src/main/ets/utils/DeepSeekUtil';
 export { RdbManager } from './src/main/ets/db/RdbManager';
 export { SocialRepository } from './src/main/ets/db/SocialRepository';
 export { ChatRepository } from './src/main/ets/db/ChatRepository';
+export { HealthRepository, HealthDataPackage, DailyHealthSnapshot, HealthTrend } from './src/main/ets/db/HealthRepository';
+
+// 健康评分工具导出
+export { HealthScoreUtil, HealthScoreResult, DimensionScore, HealthAlert, ExerciseInput, EnvironmentInput, VitalsInput } from './src/main/ets/utils/HealthScoreUtil';

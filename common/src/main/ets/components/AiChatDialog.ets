@@ -5,8 +5,7 @@ import { DeepSeekUtil, DeepSeekMessage } from '../utils/DeepSeekUtil';
 import { ChatRepository } from '../db/ChatRepository';
 import { PlanData } from '../model/PlanData';
 import { PlanRepository } from '../db/PlanRepository';
-import { HealthData } from '../model/HealthData';
-import { UserData } from '../model/UserData';
+import { HealthRepository } from '../db/HealthRepository';
 import { promptAction } from '@kit.ArkUI';
 import window from '@ohos.window';
 
@@ -264,24 +263,18 @@ export struct AiChatDialog {
 
     const history = this.messages.slice(-5).map((m: ChatMessage) => new DeepSeekMessage(m.role as string, m.content));
     
-    // 如果包含“健康指数”关键字，附加健康数据
-    if (content.includes('健康指数')) {
-      const healthData = new HealthData();
-      const userData = new UserData();
-      // 模拟计算健康评分
-      const healthScore = 75; 
-      
-      const healthInfo = `\n\n[系统附加上下文] 用户当前健康数据：
-- 心率: ${healthData.heartRate.bpm} bpm
-- 睡眠: ${healthData.sleep.hours} 小时
-- 步数: ${healthData.steps.current} / ${healthData.steps.target}
-- 运动消耗: ${healthData.exerciseMinutes} 分钟
-- 综合健康评分: ${healthScore} (良好)
-请结合以上数据分析用户的健康指数。`;
+    // 如果包含"健康指数"关键字，附加真实健康数据
+    if (content.includes('健康指数') || content.includes('健康') || content.includes('运动')) {
+      try {
+        const healthContext = await HealthRepository.getHealthContextForAI();
+        const healthInfo = `\n\n[系统附加上下文] ${healthContext}\n请结合以上数据分析用户的健康状况并给出建议。`;
 
-      if (history.length > 0) {
-        // 将健康数据附加到最后一条用户消息中发送给AI（不显示在界面气泡中）
-        history[history.length - 1].content += healthInfo;
+        if (history.length > 0) {
+          // 将健康数据附加到最后一条用户消息中发送给AI（不显示在界面气泡中）
+          history[history.length - 1].content += healthInfo;
+        }
+      } catch (e) {
+        // 获取健康数据失败时静默忽略，不影响对话
       }
     }
 

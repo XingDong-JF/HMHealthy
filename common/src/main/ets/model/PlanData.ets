@@ -184,13 +184,13 @@ export class HistoryPlan {
  */
 @Observed
 export class TodayGoalData {
-  exerciseMinutes: number = 45
-  caloriesBurned: number = 320
-  completedItems: number = 2
-  totalItems: number = 3
-  kilometers: number = 5.2
-  avgHeartRate: number = 128
-  completionRate: number = 85
+  exerciseMinutes: number = 0
+  caloriesBurned: number = 0
+  completedItems: number = 0
+  totalItems: number = 0
+  kilometers: number = 0
+  avgHeartRate: number = 0
+  completionRate: number = 0
 
   constructor() {}
 }

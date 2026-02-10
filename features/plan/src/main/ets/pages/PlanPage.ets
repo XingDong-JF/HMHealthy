@@ -30,6 +30,7 @@ export struct PlanPage {
   @State historyPlans: PlanData[] = []
   @State recommendPlans: PlanData[] = []
   @State todayGoal: TodayGoalData = new TodayGoalData()
+  @State isDataLoaded: boolean = false
 
   // 弹窗控制器
   executeDialogController: CustomDialogController | null = null
@@ -51,6 +52,7 @@ export struct PlanPage {
     this.currentPlans = await PlanRepository.getUserPlans(PlanStatus.IN_PROGRESS)
     this.historyPlans = await PlanRepository.getUserPlans(PlanStatus.COMPLETED)
     this.todayGoal = await PlanRepository.getTodayStats()
+    this.isDataLoaded = true
     
     // 推荐计划保持静态 Mock 数据，实际可从 API 获取
     this.recommendPlans = this.initRecommendPlans()
@@ -328,7 +330,15 @@ export struct PlanPage {
         .margin({ bottom: 16 })
 
         // 统计数据
-        if (this.currentBreakpoint === BreakpointType.LG) {
+        if (!this.isDataLoaded) {
+          Row() {
+            LoadingProgress().width(24).height(24).color(Color.White)
+            Text('加载中...').fontSize(14).fontColor('rgba(255,255,255,0.8)').margin({ left: 8 })
+          }
+          .width('100%')
+          .justifyContent(FlexAlign.Center)
+          .padding({ top: 12, bottom: 12 })
+        } else if (this.currentBreakpoint === BreakpointType.LG) {
           Row() {
             this.StatItem(this.todayGoal.exerciseMinutes.toString(), '运动分钟')
             this.StatItem(this.todayGoal.caloriesBurned.toString(), '消耗卡路里')

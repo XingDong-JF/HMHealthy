@@ -2,6 +2,7 @@ import { Constants } from '../constants/Constants';
 import { BreakpointType } from '../utils/BreakpointSystem';
 import { DeepSeekUtil } from '../utils/DeepSeekUtil';
 import { PlanRepository } from '../db/PlanRepository';
+import { HealthRepository } from '../db/HealthRepository';
 
 @CustomDialog
 export struct WeeklyReportDialog {
@@ -18,7 +19,18 @@ export struct WeeklyReportDialog {
     try {
       this.isLoading = true;
       const stats = await PlanRepository.getWeeklyStats();
-      this.reportContent = await DeepSeekUtil.generateWeeklyReport(stats);
+      // 获取7天健康趋势数据
+      let healthTrendStr: string | undefined = undefined;
+      try {
+        const trend = await HealthRepository.getHealthTrend(7);
+        if (trend.snapshots.length > 0) {
+          const scores = trend.snapshots.map((s) => `${s.date}:${s.totalScore}分`).join(', ');
+          healthTrendStr = `本周健康评分趋势[${scores}], 平均${trend.avgScore}分, 趋势${trend.scoreTrend > 0 ? '上升' : trend.scoreTrend < 0 ? '下降' : '持平'}`;
+        }
+      } catch (e) {
+        // 健康趋势获取失败不影响报告生成
+      }
+      this.reportContent = await DeepSeekUtil.generateWeeklyReport(stats, healthTrendStr);
     } catch (error) {
       console.error('Failed to generate weekly report:', JSON.stringify(error));
       this.reportContent = '生成报告失败，请稍后重试。';

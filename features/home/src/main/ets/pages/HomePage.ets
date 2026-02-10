@@ -1,7 +1,7 @@
 /**
  * 首页
  * 完全还原React原型效果
- * 包含：天气模块、健康指数模块、AI助手模块、运动计划模块、社交论坛模块
+ * 包含：天气模块、健康指数智能检测模块、AI助手模块、运动计划模块、社交论坛模块
  */
 import {
   Constants,
@@ -17,7 +17,8 @@ import {
   SocialRepository,
   AiChatDialog,
   TrainingPage,
-  PlanRepository
+  PlanRepository,
+  HealthRepository
 } from '@ohos/common'
 
 import { DeepSeekUtil } from '@ohos/common/src/main/ets/utils/DeepSeekUtil'
@@ -26,7 +27,7 @@ import { DeepSeekUtil } from '@ohos/common/src/main/ets/utils/DeepSeekUtil'
 export struct HomePage {
   @StorageProp('currentBreakpoint') currentBreakpoint: BreakpointType = BreakpointType.SM
 
-  // 模拟数据
+  // 健康数据（现在从 HealthRepository 加载真实数据）
   @State weatherData: WeatherData = new WeatherData()
   @State healthData: HealthData = new HealthData()
   @StorageProp('aiSuggestion') aiSuggestion: string = 'AI正在思考中...'
@@ -68,14 +69,61 @@ export struct HomePage {
        // Parallel loading for better performance
        const postsPromise = SocialRepository.getPosts();
        const plansPromise = this.refreshTodayPlans();
+       const healthPromise = this.refreshHealthData();
        
        const posts = await postsPromise;
        await plansPromise;
+       await healthPromise;
        
        this.homePosts = posts.slice(0, 2);
      } catch (e) {
        console.error('HomePage data loading failed:', e);
      }
+  }
+
+  /**
+   * 从 HealthRepository 加载真实健康数据并计算健康评分
+   */
+  async refreshHealthData() {
+    try {
+      // 获取天气环境数据（从已加载的 weatherData 中取）
+      const temp = this.weatherData.temperature || 25
+      const aqi = this.weatherData.airQuality || '良'
+      const humidity = this.weatherData.humidity || 60
+
+      // 获取完整健康数据包
+      const pkg = await HealthRepository.getHealthDataPackage(temp, aqi, humidity)
+
+      // 获取昨日评分和生命体征用于趋势对比
+      const yesterdayScore = await HealthRepository.getYesterdayScore()
+      const yesterdayVitals = await HealthRepository.getYesterdayVitals()
+
+      // 更新 HealthData 模型
+      this.healthData.updateFromScoreResult(pkg.scoreResult, yesterdayScore)
+      this.healthData.updateVitals(
+        pkg.vitals.heartRateBpm,
+        pkg.vitals.sleepHours,
+        pkg.vitals.steps,
+        yesterdayVitals[0] > 0 ? yesterdayVitals[0] : undefined,
+        yesterdayVitals[1] > 0 ? yesterdayVitals[1] : undefined,
+        yesterdayVitals[2] > 0 ? yesterdayVitals[2] : undefined
+      )
+      this.healthData.updateExercise(
+        pkg.exercise.todayDuration,
+        pkg.exercise.todayCalories
+      )
+
+      // 保存今日快照
+      await HealthRepository.saveDailySnapshot(
+        pkg.scoreResult,
+        pkg.exercise,
+        pkg.vitals
+      )
+
+      console.info(`Health score calculated: ${pkg.scoreResult.totalScore} (${pkg.scoreResult.level})`)
+    } catch (e) {
+      console.error('Failed to refresh health data:', e)
+    }
   }
 
   async refreshTodayPlans() {
@@ -101,14 +149,22 @@ export struct HomePage {
       return
     }
 
-    // 获取当前天气信息 (Mock 或实际数据)
-    const weather = '多云'
-    const temp = 26
-    const aqi = '良'
+    // 获取当前天气信息（优先用已加载的真实数据）
+    const weather = this.weatherData.conditionText || '多云'
+    const temp = this.weatherData.temperature || 26
+    const aqi = this.weatherData.airQuality || '良'
+
+    // 获取健康数据上下文供 AI 生成更精准的建议
+    let healthContext = ''
+    try {
+      healthContext = await HealthRepository.getHealthContextForAI()
+    } catch (e) {
+      // 健康数据获取失败不影响 AI 建议生成
+    }
 
     try {
       AppStorage.setOrCreate('aiSuggestion', 'AI正在为您生成健康建议...')
-      const suggestion = await DeepSeekUtil.generateSuggestion(weather, temp, aqi)
+      const suggestion = await DeepSeekUtil.generateSuggestion(weather, temp, aqi, healthContext)
       AppStorage.setOrCreate('aiSuggestion', suggestion)
       AppStorage.setOrCreate('lastSuggestionTime', now)
     } catch (e) {
