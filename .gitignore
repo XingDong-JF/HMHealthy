@@ -10,5 +10,4 @@
 /.clang-tidy
 **/.test
 /.appanalyzer
-/UI界面功能说明文档.md
-/基于HarmonyOS多端健康监测与智能反馈系统的设计与实现_论文.md
+/require

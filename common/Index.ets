@@ -61,3 +61,4 @@ export { HealthRepository, HealthDataPackage, DailyHealthSnapshot, HealthTrend }
 
 // 健康评分工具导出
 export { HealthScoreUtil, HealthScoreResult, DimensionScore, HealthAlert, ExerciseInput, EnvironmentInput, VitalsInput } from './src/main/ets/utils/HealthScoreUtil';
+export { NotificationUtil } from './src/main/ets/utils/NotificationUtil';

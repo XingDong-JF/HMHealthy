@@ -4,7 +4,9 @@
 import { AbilityConstant, UIAbility, Want } from '@kit.AbilityKit'
 import { hilog } from '@kit.PerformanceAnalysisKit'
 import { window } from '@kit.ArkUI'
-import { BreakpointSystem, BreakpointType, RdbManager, SocialRepository, PlanRepository } from '@ohos/common'
+import { notificationManager } from '@kit.NotificationKit'
+import { BusinessError } from '@kit.BasicServicesKit'
+import { BreakpointSystem, BreakpointType, RdbManager, SocialRepository, PlanRepository, NotificationUtil } from '@ohos/common'
 
 const TAG = 'PhoneAbility'
 const DOMAIN = 0x0000
@@ -22,6 +24,9 @@ export default class PhoneAbility extends UIAbility {
     // 初始化数据库和数据
     AppStorage.setOrCreate('isDBReady', false)
     this.initData()
+    
+    // 初始化通知渠道
+    NotificationUtil.initNotificationSlots()
   }
 
   async initData() {
@@ -61,6 +66,13 @@ export default class PhoneAbility extends UIAbility {
       const avoidArea = windowClass.getWindowAvoidArea(window.AvoidAreaType.TYPE_SYSTEM)
 
       AppStorage.setOrCreate('navigationBarHeight', px2vp(avoidArea.bottomRect.height))
+    })
+
+    // 请求通知权限（必须在 WindowStage 创建后才能弹出系统授权弹窗）
+    notificationManager.requestEnableNotification(this.context).then(() => {
+      hilog.info(DOMAIN, TAG, 'Notification permission granted')
+    }).catch((err: BusinessError) => {
+      hilog.warn(DOMAIN, TAG, 'Notification permission denied or already set. Code: %{public}d', err.code)
     })
 
     // 加载首页

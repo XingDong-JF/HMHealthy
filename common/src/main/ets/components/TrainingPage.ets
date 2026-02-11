@@ -1,5 +1,15 @@
 import { Constants } from '../constants/Constants';
 import { BreakpointType } from '../utils/BreakpointSystem';
+import { backgroundTaskManager } from '@kit.BackgroundTasksKit';
+import { notificationManager } from '@kit.NotificationKit';
+import { common, wantAgent } from '@kit.AbilityKit';
+import { BusinessError } from '@kit.BasicServicesKit';
+import { preferences } from '@kit.ArkData';
+import { NotificationUtil } from '../utils/NotificationUtil';
+import { KEY_WORKOUT_BG } from './SettingsDialog';
+
+const PREF_NAME = 'hm_healthy_prefs';
+const NOTIFICATION_ID = 1001;
 
 @CustomDialog
 export struct TrainingPage {
@@ -8,7 +18,7 @@ export struct TrainingPage {
   
   // Params
   trainingType: string = '自由训练';
-  bgImage: ResourceStr = $r('app.media.paobu_phone'); // Default
+  @State bgImage: ResourceStr = $r('app.media.paobu_phone'); // Default
   
   // State
   @State duration: number = 0;
@@ -18,14 +28,25 @@ export struct TrainingPage {
   @State heartRate: number = 75;
   @State countdown: number = 3;
   @State isStarted: boolean = false;
+  @State enableWorkoutBg: boolean = true;
 
   timer: number = -1;
   heartRateTimer: number = -1;
+  private isBackgroundRunning: boolean = false;
 
   // Callbacks
   onComplete: (duration: number, calories: number) => void = () => {}
 
-  aboutToAppear() {
+  async aboutToAppear() {
+    // Load preference
+    try {
+      const context = getContext(this) as common.UIAbilityContext;
+      const prefs = await preferences.getPreferences(context, PREF_NAME);
+      this.enableWorkoutBg = await prefs.get(KEY_WORKOUT_BG, true) as boolean;
+    } catch (e) {
+      console.error('TrainingPage: Failed to load preferences');
+    }
+
     // Determine background based on device and type (simplified logic)
     // In real app, we might map trainingType to specific images
     if (this.currentBreakpoint === BreakpointType.LG) {
@@ -49,6 +70,62 @@ export struct TrainingPage {
 
   aboutToDisappear() {
     this.stopTimer();
+    this.stopBackgroundTask();
+  }
+
+  async startBackgroundTask() {
+    if (!this.enableWorkoutBg) return;
+    try {
+      const context = getContext(this) as common.UIAbilityContext;
+
+      // 创建 WantAgent，startBackgroundRunning 要求第三个参数为 WantAgent 对象
+      const wantAgentInfo: wantAgent.WantAgentInfo = {
+        wants: [
+          {
+            bundleName: context.abilityInfo.bundleName,
+            abilityName: context.abilityInfo.name
+          }
+        ],
+        operationType: wantAgent.OperationType.START_ABILITY,
+        requestCode: 0,
+        wantAgentFlags: [wantAgent.WantAgentFlags.UPDATE_PRESENT_FLAG]
+      };
+      const agent = await wantAgent.getWantAgent(wantAgentInfo);
+
+      // 启动后台长时任务
+      await backgroundTaskManager.startBackgroundRunning(context,
+        backgroundTaskManager.BackgroundMode.DATA_TRANSFER,
+        agent
+      );
+      this.isBackgroundRunning = true;
+    } catch (e) {
+      const err = e as BusinessError;
+      console.error(`Failed to start background task: ${err.message ?? 'Unknown error'}`);
+    }
+  }
+
+  async stopBackgroundTask() {
+    if (!this.enableWorkoutBg || !this.isBackgroundRunning) return;
+    try {
+      const context = getContext(this) as common.UIAbilityContext;
+      await backgroundTaskManager.stopBackgroundRunning(context);
+      // 主动取消通知，防止残留
+      await NotificationUtil.cancelNotification(NOTIFICATION_ID);
+    } catch (e) {
+       console.error(`Failed to stop background task`);
+    } finally {
+      this.isBackgroundRunning = false;
+    }
+  }
+
+  async updateNotification() {
+    if (!this.enableWorkoutBg || this.isPaused) return; // 暂停时不更新
+    await NotificationUtil.publishNotification(
+      NOTIFICATION_ID,
+      this.trainingType,
+      `耗时 ${this.formatTime(this.duration)} | ${this.calories.toFixed(0)} 千卡`,
+      notificationManager.SlotType.SERVICE_INFORMATION
+    );
   }
 
   startCountdown() {
@@ -57,6 +134,7 @@ export struct TrainingPage {
       if (this.countdown <= 0) {
         clearInterval(interval);
         this.isStarted = true;
+        this.startBackgroundTask(); // 启动后台保活
         this.startTimer();
       }
     }, 1000);
@@ -69,6 +147,9 @@ export struct TrainingPage {
         // Simulate metrics
         this.distance += 0.003; // km per second
         this.calories += 0.15; // kcal per second
+        
+        // 更新通知 (每秒)
+        this.updateNotification();
       }
     }, 1000);
 
@@ -87,6 +168,14 @@ export struct TrainingPage {
 
   togglePause() {
     this.isPaused = !this.isPaused;
+    if (this.isPaused) {
+       NotificationUtil.publishNotification(
+          NOTIFICATION_ID,
+          this.trainingType,
+          `已暂停 | ${this.formatTime(this.duration)}`,
+          notificationManager.SlotType.SERVICE_INFORMATION
+       );
+    }
   }
 
   formatTime(seconds: number): string {
@@ -173,6 +262,7 @@ export struct TrainingPage {
             .borderRadius(40)
             .onClick(() => {
                this.onComplete(Math.ceil(this.duration / 60), Math.floor(this.calories));
+               this.stopBackgroundTask(); // 显式停止后台任务
                this.controller.close();
             })
 

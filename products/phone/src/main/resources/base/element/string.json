@@ -19,6 +19,14 @@
     {
       "name": "distributed_permission_reason",
       "value": "Needs distributed permission to sync data."
+    },
+    {
+      "name": "notification_permission_reason",
+      "value": "Needs notification permission to send reminders."
+    },
+    {
+      "name": "background_permission_reason",
+      "value": "Needs background permission to track workout progress."
     }
   ]
 }
