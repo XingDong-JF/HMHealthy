@@ -21,11 +21,17 @@ import {
   PrivacySettingsDialog,
   HelpFeedbackDialog,
   AboutUsDialog,
+  EditProfileDialog,
+  SettingsDialog,
   PlanRepository,
   SocialRepository,
   HealthRepository,
-  HealthScoreUtil
+  UserRepository,
+  HealthScoreUtil,
+  DistributedFileUtil,
+  RdbManager
 } from '@ohos/common'
+import relationalStore from '@ohos.data.relationalStore';
 
 @Component
 export struct ProfilePage {
@@ -37,10 +43,25 @@ export struct ProfilePage {
   @State exerciseMinutes: number = 0   // 运动分钟
   @State standingHours: number = 0     // 站立小时
   @State stepsCurrent: number = 0      // 步数
+  private scroller: Scroller = new Scroller()
+  @StorageProp('triggerProfileScrollToBottom') @Watch('onScrollTrigger') scrollTrigger: number = 0
+
+  onScrollTrigger() {
+    // Slight delay to ensure UI is ready after tab switch
+    setTimeout(() => {
+      this.scroller.scrollEdge(Edge.Bottom)
+    }, 100)
+  }
 
   async aboutToAppear() {
     this.activePlanCount = await PlanRepository.getActivePlanCount()
     this.followingCount = await SocialRepository.getFollowingCount()
+    
+    // 加载用户信息
+    this.userData = await UserRepository.getUser()
+
+    // 监听数据库变化 (跨端同步)
+    this.listenForDataChanges()
 
     // 加载今日活动数据
     try {
@@ -87,6 +108,17 @@ export struct ProfilePage {
       `${this.followingCount}人`,
       followingItem.action
     );
+  }
+
+  listenForDataChanges() {
+    const store = RdbManager.getInstance().getStore()
+    if (store) {
+      store.on('dataChange', relationalStore.SubscribeType.SUBSCRIBE_TYPE_REMOTE, async (devices) => {
+        console.info(`Remote data changed from devices: ${devices}`)
+        // 重新加载用户信息
+        this.userData = await UserRepository.getUser()
+      })
+    }
   }
 
   // Controllers
@@ -141,6 +173,20 @@ export struct ProfilePage {
 
   private themeDialogController: CustomDialogController = new CustomDialogController({
     builder: ThemeDialog(),
+    customStyle: true,
+    alignment: DialogAlignment.Center,
+    autoCancel: true
+  })
+
+  private editProfileDialogController: CustomDialogController = new CustomDialogController({
+    builder: EditProfileDialog({ userData: $userData }),
+    customStyle: true,
+    alignment: this.currentBreakpoint === BreakpointType.LG ? DialogAlignment.Center : DialogAlignment.Bottom,
+    autoCancel: true
+  })
+
+  private settingsDialogController: CustomDialogController = new CustomDialogController({
+    builder: SettingsDialog(),
     customStyle: true,
     alignment: DialogAlignment.Center,
     autoCancel: true
@@ -216,7 +262,7 @@ export struct ProfilePage {
   ]
 
   build() {
-    Scroll() {
+    Scroll(this.scroller) {
       Column() {
         // 顶部背景
         Stack({ alignContent: Alignment.TopStart }) {
@@ -255,6 +301,9 @@ export struct ProfilePage {
                 .fontSize(20)
                 .padding(8)
                 .margin({ left: 8 })
+                .onClick(() => {
+                  this.settingsDialogController.open()
+                })
             }
           }
           .width('100%')
@@ -323,8 +372,23 @@ export struct ProfilePage {
       Row() {
         // 头像
         Stack({ alignContent: Alignment.Center }) {
-          Text(this.userData.avatar)
-            .fontSize(this.currentBreakpoint === BreakpointType.LG ? 40 : 36)
+          if (this.userData.avatar.length > 2 && (this.userData.avatar.startsWith('http') || this.userData.avatar.startsWith('file') || this.userData.avatar.startsWith('datashare'))) {
+             Image(this.userData.avatar)
+              .width(this.currentBreakpoint === BreakpointType.LG ? 88 : 76)
+              .height(this.currentBreakpoint === BreakpointType.LG ? 88 : 76)
+              .borderRadius(this.currentBreakpoint === BreakpointType.LG ? 44 : 38)
+              .objectFit(ImageFit.Cover)
+          } else if (this.userData.avatar && !this.userData.avatar.includes('/') && this.userData.avatar.includes('.')) {
+             // 分布式文件 (文件名)
+             Image(DistributedFileUtil.resolveImagePath(this.userData.avatar))
+              .width(this.currentBreakpoint === BreakpointType.LG ? 88 : 76)
+              .height(this.currentBreakpoint === BreakpointType.LG ? 88 : 76)
+              .borderRadius(this.currentBreakpoint === BreakpointType.LG ? 44 : 38)
+              .objectFit(ImageFit.Cover)
+          } else {
+             Text(this.userData.avatar)
+              .fontSize(this.currentBreakpoint === BreakpointType.LG ? 40 : 36)
+          }
         }
         .width(this.currentBreakpoint === BreakpointType.LG ? 88 : 76)
         .height(this.currentBreakpoint === BreakpointType.LG ? 88 : 76)
@@ -373,11 +437,30 @@ export struct ProfilePage {
             .fontColor('#9CA3AF')
             .margin({ top: 4 })
 
+          // 爱好标签展示
+          if (this.userData.hobbies && this.userData.hobbies.length > 0) {
+            Flex({ wrap: FlexWrap.Wrap }) {
+              ForEach(this.userData.hobbies, (hobby: string) => {
+                Text(hobby)
+                  .fontSize(10)
+                  .fontColor('#14B8A6')
+                  .padding({ left: 6, right: 6, top: 2, bottom: 2 })
+                  .backgroundColor('#E0F2F1')
+                  .borderRadius(4)
+                  .margin({ right: 4, bottom: 4 })
+              })
+            }
+            .margin({ top: 8 })
+          }
+
           if (this.currentBreakpoint === BreakpointType.LG) {
             Row() {
               Text('编辑资料')
                 .fontSize(13)
                 .fontColor('#14B8A6')
+                .onClick(() => {
+                  this.editProfileDialogController.open()
+                })
 
               Text('分享主页')
                 .fontSize(13)
@@ -400,6 +483,23 @@ export struct ProfilePage {
             .borderRadius(Constants.RADIUS_FULL)
             .padding({ left: 20, right: 20 })
             .height(40)
+            .onClick(() => {
+              this.editProfileDialogController.open()
+            })
+        } else {
+           // 移动端编辑按钮
+           Column() {
+             Image($r('sys.media.ohos_ic_public_edit')) // Fallback if resource missing? Use Text icon for safety
+               .width(20)
+               .height(20)
+               .fillColor('#9CA3AF')
+           }
+           .justifyContent(FlexAlign.Center)
+           .height('10%')
+           .onClick(() => {
+              this.editProfileDialogController.open()
+           })
+           .margin({ left: 8 })
         }
       }
       .width('100%')

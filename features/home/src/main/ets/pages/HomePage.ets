@@ -18,8 +18,15 @@ import {
   AiChatDialog,
   TrainingPage,
   PlanRepository,
-  HealthRepository
+  HealthRepository,
+  UserRepository,
+  UserData,
+  NotificationDialog,
+  EditProfileDialog,
+  DistributedFileUtil,
+  RdbManager
 } from '@ohos/common'
+import relationalStore from '@ohos.data.relationalStore';
 
 import { DeepSeekUtil } from '@ohos/common/src/main/ets/utils/DeepSeekUtil'
 
@@ -36,6 +43,8 @@ export struct HomePage {
   @State todayPlans: PlanItem[] = []
   @State homePosts: PostData[] = []
   @State todayProgress: number = 0
+  @State userData: UserData = new UserData()
+  @StorageProp('userDataUpdateTrigger') @Watch('onLocalUserDataChange') localUpdateTrigger: number = 0
 
   @Link currentTab: string
   @StorageProp('isDBReady') @Watch('onDBReadyChange') isDBReady: boolean = false
@@ -43,10 +52,33 @@ export struct HomePage {
   chatDialogController: CustomDialogController | null = null
   trainingDialogController: CustomDialogController | null = null
 
+  // Controllers
+  private notificationDialogController: CustomDialogController = new CustomDialogController({
+    builder: NotificationDialog(),
+    customStyle: true,
+    alignment: this.currentBreakpoint === BreakpointType.LG ? DialogAlignment.Center : DialogAlignment.Bottom,
+    autoCancel: true
+  })
+
+  private editProfileDialogController: CustomDialogController = new CustomDialogController({
+    builder: EditProfileDialog({ userData: $userData }),
+    customStyle: true,
+    alignment: this.currentBreakpoint === BreakpointType.LG ? DialogAlignment.Center : DialogAlignment.Bottom,
+    autoCancel: true
+  })
+
   onDBReadyChange() {
     if (this.isDBReady) {
       this.loadData();
     }
+  }
+
+  onLocalUserDataChange() {
+    this.refreshUserData()
+  }
+
+  async refreshUserData() {
+    this.userData = await UserRepository.getUser()
   }
 
   async aboutToAppear() {
@@ -62,6 +94,19 @@ export struct HomePage {
     PlanRepository.onDataChange(() => {
       this.refreshTodayPlans()
     })
+    
+    // 4. Listen for User data changes
+    this.listenForUserDataChanges()
+  }
+
+  listenForUserDataChanges() {
+    const store = RdbManager.getInstance().getStore()
+    if (store) {
+      store.on('dataChange', relationalStore.SubscribeType.SUBSCRIBE_TYPE_REMOTE, async (devices) => {
+        // 重新加载用户信息
+        this.userData = await UserRepository.getUser()
+      })
+    }
   }
 
   async loadData() {
@@ -70,10 +115,12 @@ export struct HomePage {
        const postsPromise = SocialRepository.getPosts();
        const plansPromise = this.refreshTodayPlans();
        const healthPromise = this.refreshHealthData();
+       const userPromise = UserRepository.getUser();
        
        const posts = await postsPromise;
        await plansPromise;
        await healthPromise;
+       this.userData = await userPromise;
        
        this.homePosts = posts.slice(0, 2);
      } catch (e) {
@@ -300,11 +347,29 @@ export struct HomePage {
             color: 'rgba(0, 0, 0, 0.05)',
             offsetY: 2
           })
+          .onClick(() => {
+            this.notificationDialogController.open()
+          })
 
           // 头像
           Stack({ alignContent: Alignment.Center }) {
-            Text('🧑‍💻')
-              .fontSize(24)
+            if (this.userData.avatar.length > 2 && (this.userData.avatar.startsWith('http') || this.userData.avatar.startsWith('file') || this.userData.avatar.startsWith('datashare'))) {
+               Image(this.userData.avatar)
+                .width(44)
+                .height(44)
+                .borderRadius(22)
+                .objectFit(ImageFit.Cover)
+            } else if (this.userData.avatar && !this.userData.avatar.includes('/') && this.userData.avatar.includes('.')) {
+               // 分布式文件
+               Image(DistributedFileUtil.resolveImagePath(this.userData.avatar))
+                .width(44)
+                .height(44)
+                .borderRadius(22)
+                .objectFit(ImageFit.Cover)
+            } else {
+               Text(this.userData.avatar)
+                .fontSize(24)
+            }
           }
           .width(44)
           .height(44)
@@ -314,6 +379,9 @@ export struct HomePage {
             colors: [['#FB923C', 0], ['#EC4899', 1]]
           })
           .margin({ left: 12 })
+          .onClick(() => {
+            this.editProfileDialogController.open()
+          })
         }
       }
       .width('100%')

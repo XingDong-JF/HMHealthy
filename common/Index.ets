@@ -37,8 +37,11 @@ export { ActivityRings } from './src/main/ets/components/ActivityRings';
 export { WeeklyReportDialog } from './src/main/ets/components/WeeklyReportDialog';
 export { TrainingPage } from './src/main/ets/components/TrainingPage';
 export { MyDataDialog, MyGoalsDialog, ExerciseRecordsDialog, MyFollowingDialog, MyFavoritesDialog } from './src/main/ets/components/ProfileDetailDialogs';
+export { EditProfileDialog } from './src/main/ets/components/EditProfileDialog';
 export { DeviceDialog, NotificationDialog, AchievementDialog, PrivacySettingsDialog, HelpFeedbackDialog, AboutUsDialog } from './src/main/ets/components/StaticDialogs';
 export { ThemeDialog, RecentAchievementDialog } from './src/main/ets/components/TabletDialogs';
+export { SettingsDialog } from './src/main/ets/components/SettingsDialog';
+export { WeatherDetailDialog } from './src/main/ets/components/WeatherDetailDialog';
 
 // 工具类导出
 export { PermissionUtil } from './src/main/ets/utils/PermissionUtil';
@@ -53,6 +56,7 @@ export { DeepSeekUtil } from './src/main/ets/utils/DeepSeekUtil';
 export { RdbManager } from './src/main/ets/db/RdbManager';
 export { SocialRepository } from './src/main/ets/db/SocialRepository';
 export { ChatRepository } from './src/main/ets/db/ChatRepository';
+export { UserRepository } from './src/main/ets/db/UserRepository';
 export { HealthRepository, HealthDataPackage, DailyHealthSnapshot, HealthTrend } from './src/main/ets/db/HealthRepository';
 
 // 健康评分工具导出

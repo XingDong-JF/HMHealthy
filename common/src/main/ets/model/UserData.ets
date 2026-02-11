@@ -82,6 +82,8 @@ export class UserData {
   nickname: string = '运动达人小明'
   avatar: string = '🧑‍💻'
   bio: string = '坚持运动，享受健康生活 💪'
+  phoneNumber: string = '13800138000'
+  hobbies: string[] = ['跑步', '游泳', '健身']
   stats: UserStats = new UserStats()
   membership: MembershipInfo = new MembershipInfo()
   achievements: Achievement[] = []

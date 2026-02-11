@@ -20,7 +20,7 @@ struct Index {
   @StorageProp('statusBarHeight') statusBarHeight: number = 0
 
   @State showSplash: boolean = true
-  @State currentTab: string = Constants.NAV_HOME
+  @StorageLink('currentTab') currentTab: string = Constants.NAV_HOME
 
   build() {
     Stack({ alignContent: Alignment.TopStart }) {

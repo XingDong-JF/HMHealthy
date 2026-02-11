@@ -4,7 +4,14 @@
  */
 
 import { AiChatDialog } from './AiChatDialog'
+import { EditProfileDialog } from './EditProfileDialog'
+import { SettingsDialog } from './SettingsDialog'
 import { BreakpointType } from '../utils/BreakpointSystem'
+import { UserRepository } from '../db/UserRepository'
+import { UserData } from '../model/UserData'
+import { DistributedFileUtil } from '../utils/DistributedFileUtil'
+import { RdbManager } from '../db/RdbManager'
+import relationalStore from '@ohos.data.relationalStore';
 
 // 导航项数据类
 class NavTabItem {
@@ -24,9 +31,59 @@ export struct SideNavBar {
   @Link currentTab: string
   @StorageProp('statusBarHeight') statusBarHeight: number = 0
   @StorageProp('currentBreakpoint') currentBreakpoint: BreakpointType = BreakpointType.SM
+  @State userData: UserData = new UserData()
+  @StorageProp('userDataUpdateTrigger') @Watch('onLocalUserDataChange') localUpdateTrigger: number = 0
   onTabChange: (tabId: string) => void = () => {}
 
+  onLocalUserDataChange() {
+    this.refreshUserData()
+  }
+
+  async refreshUserData() {
+    this.userData = await UserRepository.getUser()
+  }
+
   aiDialogController: CustomDialogController | null = null
+
+  private editProfileDialogController: CustomDialogController = new CustomDialogController({
+    builder: EditProfileDialog({ userData: $userData }),
+    customStyle: true,
+    alignment: DialogAlignment.Center,
+    autoCancel: true
+  })
+
+  private settingsDialogController: CustomDialogController = new CustomDialogController({
+    builder: SettingsDialog(),
+    customStyle: true,
+    alignment: DialogAlignment.Center,
+    autoCancel: true
+  })
+
+  @StorageProp('isDBReady') @Watch('onDBReadyChange') isDBReady: boolean = false
+
+  onDBReadyChange() {
+    if (this.isDBReady) {
+      this.refreshUserData();
+      this.listenForUserDataChanges();
+    }
+  }
+
+  async aboutToAppear() {
+    // Attempt load if DB is already ready
+    if (this.isDBReady) {
+      this.userData = await UserRepository.getUser()
+      this.listenForUserDataChanges()
+    }
+  }
+
+  listenForUserDataChanges() {
+    const store = RdbManager.getInstance().getStore()
+    if (store) {
+      store.on('dataChange', relationalStore.SubscribeType.SUBSCRIBE_TYPE_REMOTE, async (devices) => {
+        this.userData = await UserRepository.getUser()
+      })
+    }
+  }
 
   private navTabs: NavTabItem[] = [
     new NavTabItem('home', '首页', '🏠'),
@@ -147,8 +204,22 @@ export struct SideNavBar {
       Row() {
         // 头像
         Stack({ alignContent: Alignment.Center }) {
-          Text('🧑‍💻')
-            .fontSize(20)
+          if (this.userData.avatar.length > 2 && (this.userData.avatar.startsWith('http') || this.userData.avatar.startsWith('file') || this.userData.avatar.startsWith('datashare'))) {
+             Image(this.userData.avatar)
+               .width(40)
+               .height(40)
+               .borderRadius(20)
+               .objectFit(ImageFit.Cover)
+          } else if (this.userData.avatar && !this.userData.avatar.includes('/') && this.userData.avatar.includes('.')) {
+             Image(DistributedFileUtil.resolveImagePath(this.userData.avatar))
+               .width(40)
+               .height(40)
+               .borderRadius(20)
+               .objectFit(ImageFit.Cover)
+          } else {
+             Text(this.userData.avatar)
+               .fontSize(20)
+          }
         }
         .width(40)
         .height(40)
@@ -159,14 +230,14 @@ export struct SideNavBar {
         })
 
         Column() {
-          Text('运动达人小明')
+          Text(this.userData.nickname)
             .fontSize(14)
             .fontWeight(FontWeight.Medium)
             .fontColor('#1F2937')
             .maxLines(1)
             .textOverflow({ overflow: TextOverflow.Ellipsis })
 
-          Text('VIP会员')
+          Text(this.userData.membership.level || 'VIP会员')
             .fontSize(12)
             .fontColor('#9CA3AF')
             .margin({ top: 2 })
@@ -174,10 +245,16 @@ export struct SideNavBar {
         .alignItems(HorizontalAlign.Start)
         .layoutWeight(1)
         .margin({ left: 12 })
+        .onClick(() => {
+          this.editProfileDialogController.open()
+        })
 
         // 设置按钮
         Text('⚙️')
           .fontSize(18)
+          .onClick(() => {
+            this.settingsDialogController.open()
+          })
       }
       .width('100%')
       .padding(16)
