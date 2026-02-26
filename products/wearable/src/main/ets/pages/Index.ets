@@ -15,17 +15,43 @@ import { SplashPage } from './SplashPage';
 @Component
 struct Index {
   @State showSplash: boolean = true;
-  @State steps: number = 0;
+  @State steps: number = 3000;
   @State calories: number = 0;
-  @State heartRate: number = 0;
+  @State heartRate: number = 72;
+  @State sleepHours: number = 0;
   
   // 动画状态
   @State waveOffset: number = 0;
+  // 步数/心率定时递增器
+  private vitalTimer: number = 0;
+  // 防重入锁：避免 notifyDataChange → refreshData → notifyDataChange 无限循环
+  private isRefreshing: boolean = false;
 
   async aboutToAppear() {
+    console.info('[Wearable] aboutToAppear: initializing DB...');
     await RdbManager.getInstance().init(getContext(this));
-    this.refreshData();
+    console.info('[Wearable] DB initialized, loading data...');
+
+    // 首次加载数据
+    await this.refreshData();
+
+    // 首次初始化健康快照（写入DB一次，后续不在refreshData中重复写）
+    try {
+      await HealthRepository.refreshAndSaveSnapshot();
+      console.info('[Wearable] Initial health snapshot saved');
+    } catch (e) {
+      console.error('[Wearable] Initial snapshot failed:', e);
+    }
+
+    // 监听运动打卡数据变更（只做只读刷新）
     PlanRepository.onDataChange(() => {
+      console.info('[Wearable] PlanRepository data changed, refreshing UI...');
+      this.refreshData();
+    });
+
+    // 监听 health_metrics 分布式远端同步（只做只读刷新）
+    HealthRepository.onDataChange(() => {
+      console.info('[Wearable] HealthRepository data changed, refreshing UI...');
       this.refreshData();
     });
 
@@ -35,13 +61,73 @@ struct Index {
         this.waveOffset = this.waveOffset === 0 ? 20 : 0;
       })
     }, 2000);
+
+    // 每30秒模拟步数向上随机递增 + 心率上下波动，写入DB分布式同步
+    this.vitalTimer = setInterval(() => {
+      this.simulateVitalUpdate();
+    }, 30000);
+    console.info('[Wearable] 30s vital timer started');
   }
 
+  /**
+   * 模拟步数向上随机递增 & 心率上下波动
+   * 每30秒触发一次，写入DB实现三端分布式同步
+   * 写入后直接更新UI，不走refreshData避免循环
+   */
+  async simulateVitalUpdate() {
+    try {
+      // 步数: 在当前值基础上随机增加 15~40 步
+      const stepIncrement = 15 + Math.floor(Math.random() * 26);
+      const newSteps = Math.min(this.steps + stepIncrement, 30000);
+
+      // 心率: 在当前值基础上随机波动 -3 ~ +3，限定在 60~90 正常区间
+      const hrDelta = Math.floor(Math.random() * 7) - 3;
+      const newHR = Math.max(60, Math.min(90, this.heartRate + hrDelta));
+
+      console.info(`[Wearable] vitalUpdate: steps ${this.steps}→${newSteps}(+${stepIncrement}), HR ${this.heartRate}→${newHR}(${hrDelta >= 0 ? '+' : ''}${hrDelta})`);
+
+      // 写入DB（触发分布式同步到Phone/Tablet端）
+      await HealthRepository.updateTodayStepsAndHeartRate(newSteps, newHR);
+
+      // 直接更新UI（不走refreshData，避免触发notifyDataChange循环）
+      this.steps = newSteps;
+      this.heartRate = newHR;
+    } catch (e) {
+      console.error('[Wearable] simulateVitalUpdate failed:', e);
+    }
+  }
+
+  /**
+   * 只读刷新：从DB读取数据更新UI，不写入DB
+   * 避免 refreshData → 写DB → notifyDataChange → refreshData 无限循环
+   */
   async refreshData() {
-    const exerciseInput = await HealthRepository.getTodayExerciseInput();
-    this.calories = exerciseInput.todayCalories;
-    this.steps = Math.floor(this.calories * 25); 
-    this.heartRate = 75;
+    if (this.isRefreshing) {
+      console.info('[Wearable] refreshData skipped: already refreshing');
+      return;
+    }
+    this.isRefreshing = true;
+
+    try {
+      // 从DB读取今日步数和心率（分布式同步的唯一数据源）
+      this.steps = await HealthRepository.getTodaySteps();
+      this.heartRate = await HealthRepository.getTodayHeartRate();
+
+      // 从 plan_records 聚合今日运动数据
+      const exercise = await HealthRepository.getTodayExerciseInput();
+      // 生成睡眠数据（依赖运动和心情）
+      const vitals = HealthScoreUtil.generateSimulatedVitals(
+        exercise.todayDuration, exercise.todayCalories, exercise.avgMood
+      );
+      this.sleepHours = vitals.sleepHours;
+      this.calories = exercise.todayCalories;
+
+      console.info(`[Wearable] refreshData OK: steps=${this.steps}, HR=${this.heartRate}, sleep=${this.sleepHours}h, cal=${this.calories}`);
+    } catch (e) {
+      console.error('[Wearable] refreshData failed:', e);
+    } finally {
+      this.isRefreshing = false;
+    }
   }
 
   build() {
@@ -103,7 +189,7 @@ struct Index {
               // 睡眠
               Row() {
                 Text('😴').fontSize(11).margin({ right: 3 })
-                Text('7.5')
+                Text(`${this.sleepHours.toFixed(1)}`)
                   .fontSize(16).fontWeight(FontWeight.Bold).fontColor('#A78BFA')
                 Text(' h').fontSize(9).fontColor('rgba(255,255,255,0.35)')
                   .margin({ bottom: -1 })

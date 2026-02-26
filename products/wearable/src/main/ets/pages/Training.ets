@@ -1,6 +1,7 @@
 
 import {
-  PlanRepository
+  PlanRepository,
+  HealthRepository
 } from '@ohos/common';
 import router from '@ohos.router';
 import { promptAction } from '@kit.ArkUI';
@@ -15,8 +16,9 @@ struct Training {
   @State isRunning: boolean = false;
   @State duration: number = 0; // 秒
   @State calories: number = 0;
-  @State metricValue: number = 0.0; // 动态指标 (距离/次数等)
   @State metricLabel: string = '公里'; // 动态指标标签
+  // 使用整数累加避免浮点精度丢失
+  @State metricRaw: number = 0; // 累加原始值（米 / 燃脂整数 / 心流整数）
   @State holdProgress: number = 0; 
   
   timer: number = 0;
@@ -60,20 +62,18 @@ struct Training {
       // 模拟真实数据 (心率波动范围 110-150)
       const currentHeartRate = 110 + Math.floor(Math.random() * 40);
       
-      // 卡路里计算公式: (METs * 3.5 * weight / 200) * minutes
-      // 简化版: 每分钟 7-12 kcal
-      if (this.duration % 5 === 0) { // 每5秒更新一次
-         this.calories += parseFloat((Math.random() * 0.8 + 0.5).toFixed(1)); 
+      // 卡路里：每5秒随机增加 0.5~1.3 kcal，保留2位小数
+      if (this.duration % 5 === 0) {
+         this.calories = parseFloat((this.calories + Math.random() * 0.8 + 0.5).toFixed(2));
       }
       
-      // 动态指标更新
+      // 动态指标：用整数累加避免浮点误差
       if (this.metricLabel === '公里') {
-         // 配速 5'00" - 6'00" -> 每秒约 2.7 - 3.3 米
-         this.metricValue += 0.003; 
+         this.metricRaw += 3; // 每秒约3米
       } else if (this.metricLabel === '燃脂值') {
-         this.metricValue += 1.5;
+         this.metricRaw += 2; // 整数累加
       } else {
-         this.metricValue += 0.5; // 心流
+         this.metricRaw += 1; // 心流整数累加
       }
     }, 1000);
   }
@@ -125,7 +125,16 @@ struct Training {
     const durationMinutes = Math.ceil(this.duration / 60);
     
     try {
+      // 1. 写入打卡记录 → plan_records 表
       await PlanRepository.clockIn(this.planId, durationMinutes, this.calories, 4);
+      
+      // 2. 运动产生的步数追加到今日累计（每分钟运动≈100步）→ 写入DB分布式同步
+      const exerciseSteps = durationMinutes * 100;
+      await HealthRepository.addExerciseSteps(exerciseSteps);
+      
+      // 3. 刷新健康快照 → health_metrics 分布式表（触发多端同步）
+      await HealthRepository.refreshAndSaveSnapshot();
+      
       promptAction.showToast({ message: '训练完成!', duration: 1500 });
       
       // 延迟返回，确保 Toast 显示
@@ -135,6 +144,16 @@ struct Training {
     } catch (e) {
       console.error('Training finish failed:', e);
       this.isFinished = false; // 允许重试
+    }
+  }
+
+  formatMetric(): string {
+    if (this.metricLabel === '公里') {
+      return (this.metricRaw / 1000).toFixed(2); // 米转公里，保留2位
+    } else if (this.metricLabel === '燃脂值') {
+      return (this.metricRaw / 100).toFixed(2); // 保留2位小数
+    } else {
+      return (this.metricRaw / 100).toFixed(2); // 心流保留2位小数
     }
   }
 
@@ -176,7 +195,7 @@ struct Training {
           Column() {
             Row() {
                Text('🔥').fontSize(12).margin({ right: 2 })
-               Text(`${this.calories}`)
+               Text(`${this.calories.toFixed(2)}`)
                  .fontSize(20).fontWeight(FontWeight.Bold).fontColor(Color.White)
             }
             Text('Kcal').fontSize(10).fontColor('#6B7280')
@@ -186,7 +205,7 @@ struct Training {
 
           // 右侧：动态指标
           Column() {
-            Text(`${this.metricValue.toFixed(2)}`)
+            Text(this.formatMetric())
               .fontSize(20).fontWeight(FontWeight.Bold).fontColor(Color.White)
             Text(this.metricLabel).fontSize(10).fontColor('#6B7280')
           }

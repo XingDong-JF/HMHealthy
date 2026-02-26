@@ -26,7 +26,6 @@ import {
   DistributedFileUtil,
   RdbManager
 } from '@ohos/common'
-import relationalStore from '@ohos.data.relationalStore';
 
 import { DeepSeekUtil } from '@ohos/common/src/main/ets/utils/DeepSeekUtil'
 
@@ -96,17 +95,9 @@ export struct HomePage {
     })
     
     // 4. Listen for User data changes
-    this.listenForUserDataChanges()
-  }
-
-  listenForUserDataChanges() {
-    const store = RdbManager.getInstance().getStore()
-    if (store) {
-      store.on('dataChange', relationalStore.SubscribeType.SUBSCRIBE_TYPE_REMOTE, async (devices) => {
-        // 重新加载用户信息
-        this.userData = await UserRepository.getUser()
-      })
-    }
+    UserRepository.onDataChange(async () => {
+      this.userData = await UserRepository.getUser()
+    })
   }
 
   async loadData() {

@@ -175,9 +175,15 @@ export class RdbManager {
 
       console.info('Tables created or updated.');
       
-      // 设置为分布式表（health_metrics 也加入，支持跨端同步健康数据）
-      this.rdbStore.setDistributedTables(['posts', 'plans', 'plan_records', 'chat_history', 'health_metrics', 'user_profile']);
-      console.info('Set distributed tables successfully.');
+      // 设置为分布式表（8张表全部注册，支持跨端完整同步）
+      this.rdbStore.setDistributedTables([
+        'posts', 'comments', 'following',
+        'plans', 'plan_records',
+        'chat_history',
+        'health_metrics',
+        'user_profile'
+      ]);
+      console.info('Set distributed tables successfully (8 tables).');
     } catch (e) {
       console.error('ExecuteSql or setDistributedTables failed:', e);
     }

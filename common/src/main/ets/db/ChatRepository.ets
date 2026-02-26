@@ -5,6 +5,36 @@ import relationalStore from '@ohos.data.relationalStore';
 export class ChatRepository {
   private static readonly TABLE_NAME = 'chat_history';
 
+  // ===== 分布式同步监听 =====
+  private static listeners: (() => void)[] = [];
+  private static isListeningToRemote: boolean = false;
+
+  /**
+   * 注册聊天记录数据变更监听
+   * 同时订阅 RDB 分布式远端同步事件
+   */
+  static onDataChange(callback: () => void) {
+    ChatRepository.listeners.push(callback);
+
+    if (!ChatRepository.isListeningToRemote) {
+      const store = RdbManager.getInstance().getStore();
+      if (!store) return;
+
+      store.on('dataChange', relationalStore.SubscribeType.SUBSCRIBE_TYPE_REMOTE, () => {
+        console.info('ChatRepository: remote data changed');
+        ChatRepository.notifyDataChange();
+      });
+      ChatRepository.isListeningToRemote = true;
+    }
+  }
+
+  /**
+   * 通知所有监听者
+   */
+  static notifyDataChange() {
+    ChatRepository.listeners.forEach(cb => cb());
+  }
+
   /**
    * 获取聊天记录
    */
@@ -50,6 +80,7 @@ export class ChatRepository {
     };
 
     await store.insert(ChatRepository.TABLE_NAME, valueBucket);
+    ChatRepository.notifyDataChange();
   }
   
   /**
@@ -61,5 +92,6 @@ export class ChatRepository {
     
     const predicates = new relationalStore.RdbPredicates(ChatRepository.TABLE_NAME);
     await store.delete(predicates);
+    ChatRepository.notifyDataChange();
   }
 }

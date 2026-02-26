@@ -468,7 +468,7 @@ export struct AiChatDialog {
     .height(this.currentBreakpoint === BreakpointType.LG ? 600 : '100%')
     .backgroundColor(Color.White)
     .borderRadius(this.currentBreakpoint === BreakpointType.LG ? Constants.RADIUS_LG : 0)
-    .padding({ bottom: this.keyboardHeight > 0 ? this.keyboardHeight : 0 })
+    .padding({ bottom: this.currentBreakpoint === BreakpointType.LG ? this.keyboardHeight : 0 })
   }
 
   @Builder

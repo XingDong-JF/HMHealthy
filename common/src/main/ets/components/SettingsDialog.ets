@@ -50,9 +50,9 @@ export struct SettingsDialog {
 
      if (key === KEY_DAILY_REPORT) {
         if (value) {
-          // 开启提醒：每天 14:10
+          // 开启提醒：每天 8:10
           const reminderId = await NotificationUtil.publishDailyReminder(
-            14, 42,
+            8, 10,
             '早安健康', 
             '您的每日AI健康简报已生成，点击查看。',
             context.abilityInfo.bundleName,
@@ -62,7 +62,7 @@ export struct SettingsDialog {
           if (reminderId >= 0) {
             await this.preferences.put(KEY_DAILY_REMINDER_ID, reminderId);
             await this.preferences.flush();
-            promptAction.showToast({ message: 'AI晨报已开启，每天14:42提醒' });
+            promptAction.showToast({ message: 'AI晨报已开启，每天8:10提醒' });
           } else {
             promptAction.showToast({ message: '开启失败，请检查权限' });
             this.enableDailyReport = false; // 回滚状态

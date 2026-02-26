@@ -183,13 +183,12 @@ export class SocialRepository {
       bio: user.bio
     };
     
-    // 使用 insert，如果主键冲突可能会报错，视具体需求可改为 replace
-    // 这里简单处理：先查询是否存在，不存在则插入
     const predicates = new relationalStore.RdbPredicates(SocialRepository.TABLE_FOLLOWING);
     predicates.equalTo('id', user.id);
     const resultSet = await store.query(predicates);
     if (resultSet.rowCount === 0) {
       await store.insert(SocialRepository.TABLE_FOLLOWING, valueBucket);
+      SocialRepository.notifyDataChange();
     }
     resultSet.close();
   }
@@ -201,6 +200,7 @@ export class SocialRepository {
     const predicates = new relationalStore.RdbPredicates(SocialRepository.TABLE_FOLLOWING);
     predicates.equalTo('id', userId);
     await store.delete(predicates);
+    SocialRepository.notifyDataChange();
   }
 
   static async isFollowing(userId: string): Promise<boolean> {
@@ -241,6 +241,7 @@ export class SocialRepository {
     };
 
     await store.insert(SocialRepository.TABLE_POSTS, valueBucket);
+    SocialRepository.notifyDataChange();
   }
 
   static async updatePost(post: PostData): Promise<void> {
@@ -261,6 +262,7 @@ export class SocialRepository {
     predicates.equalTo('id', post.id);
 
     await store.update(valueBucket, predicates);
+    SocialRepository.notifyDataChange();
   }
 
   static async getComments(postId: string): Promise<Comment[]> {
@@ -318,14 +320,27 @@ export class SocialRepository {
     }
   }
 
+  // ===== 观察者模式：数据变更通知 =====
+  private static socialListeners: (() => void)[] = [];
+  private static isListeningToRemote: boolean = false;
+
   static onDataChange(callback: () => void) {
-    const store = RdbManager.getInstance().getStore();
-    if (!store) return;
-    
-    store.on('dataChange', relationalStore.SubscribeType.SUBSCRIBE_TYPE_REMOTE, (devices) => {
-      console.info(`Remote data changed from devices: ${devices}`);
-      callback();
-    });
+    SocialRepository.socialListeners.push(callback);
+
+    if (!SocialRepository.isListeningToRemote) {
+      const store = RdbManager.getInstance().getStore();
+      if (!store) return;
+
+      store.on('dataChange', relationalStore.SubscribeType.SUBSCRIBE_TYPE_REMOTE, (devices) => {
+        console.info(`SocialRepository: remote data changed from devices: ${devices}`);
+        SocialRepository.notifyDataChange();
+      });
+      SocialRepository.isListeningToRemote = true;
+    }
+  }
+
+  static notifyDataChange() {
+    SocialRepository.socialListeners.forEach(cb => cb());
   }
 
   private static getMockPosts(): PostData[] {

@@ -14,7 +14,12 @@ struct PlanList {
   @State isLoading: boolean = true;
 
   async aboutToAppear() {
-    this.refreshPlans();
+    await this.refreshPlans();
+
+    // 监听分布式同步：手机端新建计划后自动刷新
+    PlanRepository.onDataChange(() => {
+      this.refreshPlans();
+    });
   }
 
   async refreshPlans() {
@@ -22,25 +27,36 @@ struct PlanList {
     const allPlans = await PlanRepository.getUserPlans(PlanStatus.IN_PROGRESS);
     
     if (allPlans.length === 0) {
-      this.plans = [
-        this.createMockPlan('1', 'HIIT燃脂', '🔥', '#EF4444'),
-        this.createMockPlan('2', '晨间瑜伽', '🧘‍♀️', '#8B5CF6'),
-        this.createMockPlan('3', '5公里跑', '🏃', '#10B981'),
-      ];
+      // 无同步计划时，创建默认计划并写入数据库，确保打卡时 planId 有效
+      await this.initDefaultPlans();
+      this.plans = await PlanRepository.getUserPlans(PlanStatus.IN_PROGRESS);
     } else {
       this.plans = allPlans;
     }
     this.isLoading = false;
   }
 
-  createMockPlan(id: string, title: string, icon: string, color: string): PlanData {
-    const p = new PlanData();
-    p.id = id;
-    p.title = title;
-    p.icon = icon;
-    p.duration = '20';
-    p.gradientColors = [color, color];
-    return p;
+  async initDefaultPlans(): Promise<void> {
+    const plan1 = new PlanData();
+    plan1.title = 'HIIT燃脂';
+    plan1.description = '高强度间歇训练';
+    plan1.totalWeeks = 1;
+    plan1.gradientColors = ['#EF4444', '#EF4444'];
+    await PlanRepository.joinPlan(plan1);
+
+    const plan2 = new PlanData();
+    plan2.title = '晨间瑜伽';
+    plan2.description = '身心放松训练';
+    plan2.totalWeeks = 2;
+    plan2.gradientColors = ['#8B5CF6', '#8B5CF6'];
+    await PlanRepository.joinPlan(plan2);
+
+    const plan3 = new PlanData();
+    plan3.title = '5公里跑';
+    plan3.description = '忠距离跑步训练';
+    plan3.totalWeeks = 4;
+    plan3.gradientColors = ['#10B981', '#10B981'];
+    await PlanRepository.joinPlan(plan3);
   }
 
   build() {

@@ -418,12 +418,10 @@ export class HealthScoreUtil {
     vitals.sleepHours = parseFloat((baseSleep + moodBonus + exerciseSleepBonus + sleepVariation).toFixed(1))
     vitals.sleepHours = Math.max(4.0, Math.min(10.0, vitals.sleepHours))
 
-    // ===== 步数：随时间累积（模拟日常行走）+ 运动补充 =====
-    const awakeHours = Math.max(0, hour - 6 + minute / 60)
-    const walkPerHour = 400 + ((daySeed % 3) * 100) // 400~600步/小时
-    const baseSteps = Math.round(awakeHours * walkPerHour)
-    const exerciseSteps = Math.round(todayDuration * 120)
-    vitals.steps = Math.min(30000, baseSteps + exerciseSteps)
+    // ===== 步数占位：实际步数以 DB 为准（HealthRepository.getTodaySteps）=====
+    // 此处仅提供基线值 3000 作为当天首次写入的默认值
+    // 调用方会在拿到 vitals 后用 DB 真实步数覆盖此字段
+    vitals.steps = 3000
 
     return vitals
   }

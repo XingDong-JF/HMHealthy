@@ -137,7 +137,7 @@ export struct PlanExecuteDialog {
             Text('🔥')
               .fontSize(24)
             
-            Text(`${this.currentCalories}`)
+            Text(`${Math.round(this.currentCalories)}`)
               .fontSize(24)
               .fontWeight(FontWeight.Bold)
               .fontColor('#F59E0B')

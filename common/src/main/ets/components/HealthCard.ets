@@ -341,7 +341,7 @@ export struct HealthCard {
 
           Blank()
 
-          Text(`+${this.healthData.heartRate.trend}`)
+          Text(this.healthData.heartRate.trend >= 0 ? `+${this.healthData.heartRate.trend}` : `${this.healthData.heartRate.trend}`)
             .fontSize(11)
             .fontColor('rgba(255, 255, 255, 0.7)')
         }
@@ -380,7 +380,7 @@ export struct HealthCard {
 
         // 数值
         Row(){
-          Text(this.healthData.sleep.hours.toString())
+          Text(this.healthData.sleep.hours.toFixed(1))
             .fontSize(this.currentBreakpoint === BreakpointType.LG ? 32 : 28)
             .fontWeight(FontWeight.Bold)
             .fontColor(Color.White)
@@ -402,7 +402,7 @@ export struct HealthCard {
 
           Blank()
 
-          Text(`+${this.healthData.sleep.trend}h`)
+          Text(this.healthData.sleep.trend >= 0 ? `+${this.healthData.sleep.trend.toFixed(1)}h` : `${this.healthData.sleep.trend.toFixed(1)}h`)
             .fontSize(11)
             .fontColor('rgba(255, 255, 255, 0.7)')
         }
@@ -501,7 +501,7 @@ export struct HealthCard {
 
             Blank()
 
-            Text(`+${(this.healthData.steps.trend / 1000).toFixed(1)}k`)
+            Text(this.healthData.steps.trend >= 0 ? `+${(this.healthData.steps.trend / 1000).toFixed(1)}k` : `${(this.healthData.steps.trend / 1000).toFixed(1)}k`)
               .fontSize(11)
               .fontColor('rgba(255, 255, 255, 0.7)')
           }

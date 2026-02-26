@@ -5,6 +5,36 @@ import relationalStore from '@ohos.data.relationalStore';
 export class UserRepository {
   private static readonly TABLE_USER = 'user_profile';
 
+  // ===== 分布式同步监听 =====
+  private static listeners: (() => void)[] = [];
+  private static isListeningToRemote: boolean = false;
+
+  /**
+   * 注册用户数据变更监听
+   * 同时订阅 RDB 分布式远端同步事件
+   */
+  static onDataChange(callback: () => void) {
+    UserRepository.listeners.push(callback);
+
+    if (!UserRepository.isListeningToRemote) {
+      const store = RdbManager.getInstance().getStore();
+      if (!store) return;
+
+      store.on('dataChange', relationalStore.SubscribeType.SUBSCRIBE_TYPE_REMOTE, () => {
+        console.info('UserRepository: remote data changed');
+        UserRepository.notifyDataChange();
+      });
+      UserRepository.isListeningToRemote = true;
+    }
+  }
+
+  /**
+   * 通知所有监听者
+   */
+  static notifyDataChange() {
+    UserRepository.listeners.forEach(cb => cb());
+  }
+
   /**
    * 获取当前用户信息
    * 如果数据库中没有用户，则创建一个默认用户并返回
@@ -73,5 +103,6 @@ export class UserRepository {
     
     // 触发本地数据更新通知
     AppStorage.setOrCreate('userDataUpdateTrigger', Date.now());
+    UserRepository.notifyDataChange();
   }
 }

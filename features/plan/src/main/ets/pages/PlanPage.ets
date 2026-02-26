@@ -16,6 +16,7 @@ import {
   TrainingPage,
   PlanStatus,
   PlanRepository,
+  HealthRepository,
   TodayGoalData
 } from '@ohos/common'
 import { promptAction } from '@kit.ArkUI'
@@ -91,6 +92,9 @@ export struct PlanPage {
         nextWorkout: plan.nextWorkout,
         onConfirm: async (duration, calories, mood) => {
           await PlanRepository.clockIn(plan.id, duration, calories, mood)
+          // 运动产生的步数追加到今日累计（每分钟运动≈100步）→ 写入DB分布式同步
+          const exerciseSteps = duration * 100
+          await HealthRepository.addExerciseSteps(exerciseSteps)
           await this.refreshData()
           promptAction.showToast({ message: '打卡成功！离目标又近了一步 🎉' })
         },
@@ -102,6 +106,9 @@ export struct PlanPage {
               onComplete: async (duration, calories) => {
                 // Auto clock-in after immersive training
                 await PlanRepository.clockIn(plan.id, duration, calories, 5) // Default mood 5 for immersive
+                // 运动产生的步数追加到今日累计（每分钟运动≈100步）→ 写入DB分布式同步
+                const exerciseSteps = duration * 100
+                await HealthRepository.addExerciseSteps(exerciseSteps)
                 await this.refreshData()
                 promptAction.showToast({ message: '沉浸式训练完成！已自动打卡 🎉' })
               }
@@ -341,10 +348,10 @@ export struct PlanPage {
         } else if (this.currentBreakpoint === BreakpointType.LG) {
           Row() {
             this.StatItem(this.todayGoal.exerciseMinutes.toString(), '运动分钟')
-            this.StatItem(this.todayGoal.caloriesBurned.toString(), '消耗卡路里')
+            this.StatItem(Math.round(this.todayGoal.caloriesBurned).toString(), '消耗卡路里')
             this.StatItem(`${this.todayGoal.completedItems}/${this.todayGoal.totalItems}`, '完成项目')
-            this.StatItem(this.todayGoal.kilometers.toString(), '公里数')
-            this.StatItem(this.todayGoal.avgHeartRate.toString(), '平均心率')
+            this.StatItem(this.todayGoal.kilometers.toFixed(1), '公里数')
+            this.StatItem(Math.round(this.todayGoal.avgHeartRate).toString(), '平均心率')
             this.StatItem(`${this.todayGoal.completionRate}%`, '完成率')
           }
           .width('100%')
@@ -352,7 +359,7 @@ export struct PlanPage {
         } else {
           Row() {
             this.StatItem(this.todayGoal.exerciseMinutes.toString(), '运动分钟')
-            this.StatItem(this.todayGoal.caloriesBurned.toString(), '消耗卡路里')
+            this.StatItem(Math.round(this.todayGoal.caloriesBurned).toString(), '消耗卡路里')
             this.StatItem(`${this.todayGoal.completedItems}/${this.todayGoal.totalItems}`, '完成项目')
           }
           .width('100%')

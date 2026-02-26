@@ -23,6 +23,9 @@ export struct TrainingPage {
   // State
   @State duration: number = 0;
   @State isPaused: boolean = false;
+  // 使用整数累加避免浮点精度丢失
+  private distanceMeters: number = 0; // 米
+  private caloriesCenti: number = 0;  // 0.01 kcal
   @State distance: number = 0.00;
   @State calories: number = 0;
   @State heartRate: number = 75;
@@ -123,7 +126,7 @@ export struct TrainingPage {
     await NotificationUtil.publishNotification(
       NOTIFICATION_ID,
       this.trainingType,
-      `耗时 ${this.formatTime(this.duration)} | ${this.calories.toFixed(0)} 千卡`,
+      `耗时 ${this.formatTime(this.duration)} | ${Math.round(this.calories)} 千卡`,
       notificationManager.SlotType.SERVICE_INFORMATION
     );
   }
@@ -145,8 +148,10 @@ export struct TrainingPage {
       if (!this.isPaused) {
         this.duration++;
         // Simulate metrics
-        this.distance += 0.003; // km per second
-        this.calories += 0.15; // kcal per second
+        this.distanceMeters += 3; // 每秒约3米
+        this.distance = this.distanceMeters / 1000;
+        this.caloriesCenti += 15; // 每秒约0.15kcal
+        this.calories = this.caloriesCenti / 100;
         
         // 更新通知 (每秒)
         this.updateNotification();
@@ -221,8 +226,8 @@ export struct TrainingPage {
              .margin({ bottom: 20 })
 
              Row() {
-               this.MetricItem('距离 (km)', this.distance.toFixed(2))
-               this.MetricItem('卡路里 (kcal)', Math.floor(this.calories).toString())
+               this.MetricItem('距离 (km)', (this.distanceMeters / 1000).toFixed(2))
+               this.MetricItem('卡路里 (kcal)', Math.round(this.calories).toString())
                this.MetricItem('心率 (bpm)', this.heartRate.toString())
              }
              .width('100%')
@@ -261,7 +266,7 @@ export struct TrainingPage {
             .backgroundColor('#EF4444') // Red
             .borderRadius(40)
             .onClick(() => {
-               this.onComplete(Math.ceil(this.duration / 60), Math.floor(this.calories));
+               this.onComplete(Math.ceil(this.duration / 60), Math.round(this.calories));
                this.stopBackgroundTask(); // 显式停止后台任务
                this.controller.close();
             })

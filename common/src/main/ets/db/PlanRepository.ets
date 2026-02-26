@@ -113,7 +113,7 @@ export class PlanRepository {
       plan.title = resultSet.getString(resultSet.getColumnIndex('title'));
       plan.description = resultSet.getString(resultSet.getColumnIndex('description'));
       plan.totalWeeks = resultSet.getLong(resultSet.getColumnIndex('totalWeeks'));
-      plan.icon = resultSet.getString(resultSet.getColumnIndex('icon'));
+      plan.icon = PlanRepository.getIconForTitle(plan.title);
       plan.status = PlanStatus.COMPLETED;
       // Note: Gradient colors and other complex fields might need JSON parsing if stored, 
       // but for list display, title/icon/desc/weeks are usually enough.
