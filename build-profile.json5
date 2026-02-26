@@ -77,6 +77,18 @@
     {
       "name": "profile",
       "srcPath": "./features/profile",
+    },
+    {
+      "name": "wearable",
+      "srcPath": "./products/wearable",
+      "targets": [
+        {
+          "name": "default",
+          "applyToProducts": [
+            "default"
+          ]
+        }
+      ]
     }
   ]
 }
