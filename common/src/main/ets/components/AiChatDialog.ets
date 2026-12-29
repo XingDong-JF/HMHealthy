@@ -28,12 +28,65 @@ interface InlineSpan {
   italic: boolean;
 }
 
+class ChatMessageSource implements IDataSource {
+  private items: ChatMessage[] = [];
+  private listeners: DataChangeListener[] = [];
+
+  totalCount(): number {
+    return this.items.length;
+  }
+
+  getData(index: number): ChatMessage {
+    return this.items[index];
+  }
+
+  recent(count: number): ChatMessage[] {
+    return this.items.slice(-count);
+  }
+
+  registerDataChangeListener(listener: DataChangeListener): void {
+    if (!this.listeners.includes(listener)) {
+      this.listeners.push(listener);
+    }
+  }
+
+  unregisterDataChangeListener(listener: DataChangeListener): void {
+    const index = this.listeners.indexOf(listener);
+    if (index >= 0) {
+      this.listeners.splice(index, 1);
+    }
+  }
+
+  reset(items: ChatMessage[]): void {
+    this.items = items;
+    this.listeners.forEach((listener: DataChangeListener) => listener.onDataReloaded());
+  }
+
+  append(msg: ChatMessage): void {
+    const index = this.items.length;
+    this.items.push(msg);
+    this.listeners.forEach((listener: DataChangeListener) => listener.onDataAdd(index));
+  }
+
+  remove(msg: ChatMessage): void {
+    const index = this.items.indexOf(msg);
+    if (index < 0) return;
+    this.items.splice(index, 1);
+    // 生成计划期间可能已追加新消息，重新计算后续消息的日期分隔线。
+    if (index < this.items.length) {
+      this.listeners.forEach((listener: DataChangeListener) => listener.onDataReloaded());
+    } else {
+      this.listeners.forEach((listener: DataChangeListener) => listener.onDataDelete(index));
+    }
+  }
+}
+
 @CustomDialog
 export struct AiChatDialog {
   controller: CustomDialogController
   @StorageProp('currentBreakpoint') currentBreakpoint: BreakpointType = BreakpointType.SM
 
-  @State messages: ChatMessage[] = []
+  private messages: ChatMessageSource = new ChatMessageSource()
   @State inputText: string = ''
   @State isStreaming: boolean = false
   @State streamingContent: string = ''
@@ -69,8 +122,8 @@ export struct AiChatDialog {
 
   needDateSeparator(index: number): boolean {
     if (index === 0) return true;
-    const prev = this.messages[index - 1];
-    const curr = this.messages[index];
+    const prev = this.messages.getData(index - 1);
+    const curr = this.messages.getData(index);
     const d1 = new Date(prev.timestamp);
     const d2 = new Date(curr.timestamp);
     return d1.getFullYear() !== d2.getFullYear() ||
@@ -150,7 +203,7 @@ export struct AiChatDialog {
   // ===== Lifecycle =====
 
   async aboutToAppear() {
-    this.messages = await ChatRepository.getMessages();
+    this.messages.reset(await ChatRepository.getMessages());
 
     if (this.initialPrompt) {
       this.handleInitialPrompt();
@@ -212,7 +265,7 @@ export struct AiChatDialog {
       userMsg = new ChatMessage(MessageRole.USER, `关于这条建议："${this.initialPrompt}"，我想了解更多。`);
     }
 
-    if (this.messages.length > 0 && this.messages[this.messages.length - 1].content === userMsg.content) {
+    if (this.messages.recent(1)[0]?.content === userMsg.content) {
       return;
     }
 
@@ -232,20 +285,14 @@ export struct AiChatDialog {
       const planJson = await DeepSeekUtil.generatePlan(context);
       JSON.parse(planJson);
       // 移除提示消息，替换为计划卡片
-      const hintIdx = this.messages.indexOf(hintMsg);
-      if (hintIdx >= 0) {
-        this.messages.splice(hintIdx, 1);
-      }
+      this.messages.remove(hintMsg);
       const planMsg = new ChatMessage(MessageRole.ASSISTANT, '为您生成了专属计划：', MessageType.PLAN_CARD);
       planMsg.planData = planJson;
       await this.addMessage(planMsg);
     } catch (e) {
       console.error('Plan generation failed', JSON.stringify(e));
       // 移除提示消息，替换为错误信息
-      const hintIdx = this.messages.indexOf(hintMsg);
-      if (hintIdx >= 0) {
-        this.messages.splice(hintIdx, 1);
-      }
+      this.messages.remove(hintMsg);
       const errorMsg = new ChatMessage(MessageRole.ASSISTANT, '抱歉，计划生成失败了，请您重新描述需求再试一次。');
       await this.addMessage(errorMsg);
     }
@@ -261,7 +308,7 @@ export struct AiChatDialog {
     const userMsg = new ChatMessage(MessageRole.USER, content);
     await this.addMessage(userMsg);
 
-    const history = this.messages.slice(-5).map((m: ChatMessage) => new DeepSeekMessage(m.role as string, m.content));
+    const history = this.messages.recent(5).map((m: ChatMessage) => new DeepSeekMessage(m.role as string, m.content));
     
     // 如果包含"健康指数"关键字，附加真实健康数据
     if (content.includes('健康指数') || content.includes('健康') || content.includes('运动')) {
@@ -304,7 +351,7 @@ export struct AiChatDialog {
         () => {
           const finalContent = this.streamingContent;
           const aiMsg = new ChatMessage(MessageRole.ASSISTANT, finalContent);
-          this.messages.push(aiMsg);
+          this.messages.append(aiMsg);
           ChatRepository.addMessage(aiMsg);
           this.streamingContent = '';
           this.isStreaming = false;
@@ -315,7 +362,7 @@ export struct AiChatDialog {
         },
         (err: string) => {
           const errMsg = new ChatMessage(MessageRole.ASSISTANT, err);
-          this.messages.push(errMsg);
+          this.messages.append(errMsg);
           ChatRepository.addMessage(errMsg);
           this.streamingContent = '';
           this.isStreaming = false;
@@ -326,7 +373,7 @@ export struct AiChatDialog {
   }
 
   async addMessage(msg: ChatMessage) {
-    this.messages.push(msg);
+    this.messages.append(msg);
     await ChatRepository.addMessage(msg);
     setTimeout(() => {
       this.scroller.scrollEdge(Edge.Bottom);
@@ -355,7 +402,7 @@ export struct AiChatDialog {
 
   async clearHistory() {
     await ChatRepository.clearHistory();
-    this.messages = [];
+    this.messages.reset([]);
     promptAction.showToast({ message: '聊天记录已清空' });
   }
 
@@ -398,7 +445,7 @@ export struct AiChatDialog {
 
       // Chat Area
       List({ scroller: this.scroller }) {
-        ForEach(this.messages, (msg: ChatMessage, index: number) => {
+        LazyForEach(this.messages, (msg: ChatMessage, index: number) => {
           ListItem() {
             Column() {
               // Date separator
@@ -417,7 +464,7 @@ export struct AiChatDialog {
               this.MessageBubble(msg)
             }
           }
-        }, (msg: ChatMessage) => msg.id)
+        }, (msg: ChatMessage, index: number) => `${msg.id}_${index}`)
 
         // Streaming bubble
         if (this.isStreaming) {
